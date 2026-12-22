@@ -122,7 +122,7 @@ let deep=true,her=false;
 $("who").onclick=e=>{her=!her;e.target.textContent=her?"Play as him":"Play as her";e.target.blur()};
 // 16x24 pixel hero drawn facing right, feet on the bottom of the hitbox
 const load=n=>{const i=new Image();i.src="sprites/"+n+".png";return i};
-const art={him:[load("him001"),load("him001_revolver")],her:[load("her001"),load("her001_revolver")]};
+const art={him:[load("him"),load("him_revolver")],her:[load("her"),load("her_revolver")]};
 const ready=i=>i.complete&&i.naturalWidth>0;
 // sheets: nine 256px cells (0-5 run, 6 idle, 7 jump, 8 fall)
 function hero(cam,t,oy){

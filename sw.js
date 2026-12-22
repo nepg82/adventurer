@@ -3,8 +3,8 @@ importScripts('version.js');
 const PREFIX = 'adventurer-';
 const CACHE = PREFIX + self.BUILD;
 const CORE = ['./', 'index.html', 'version.js', 'manifest.json'];
-const EXTRA = ['sprites/him001.png', 'sprites/him001_revolver.png',
-  'sprites/her001.png', 'sprites/her001_revolver.png',
+const EXTRA = ['sprites/him.png', 'sprites/him_revolver.png',
+  'sprites/her.png', 'sprites/her_revolver.png',
   'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'];
 const fresh = url => new Request(url, { cache: 'reload' });
 
