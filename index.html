@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#2b3038">
 <link rel="icon" href="app-icons/app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icons/app-icon-192.png">
-<meta name="claude:search" content="A playable platformer prototype drawn in plain blocks. Run, jump, stomp enemies, grab a revolver and reach the flag, using touch buttons or a keyboard. A side-scrolling run-and-gun test level.">
+<meta name="claude:search" content="A playable platformer prototype drawn in plain blocks. Run, jump, stomp enemies, grab a gun and reach the flag, using touch buttons or a keyboard. A side-scrolling run-and-gun test level.">
 <style>
 :root{box-sizing:border-box;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
 html,body{margin:0;height:100%;overflow:hidden}
@@ -299,7 +299,7 @@ g.setTransform(d,0,0,d,0,0);
     g.fillText(title,cw/2,ch/2-12);
     g.fillText(sub,cw/2,ch/2+18);
   }
-  $("info").textContent=(p.gun?"Revolver":"No revolver")+", "+kills+" down";
+  $("info").textContent=(p.gun?"Gun":"No gun")+", "+kills+" down";
 }
 for(const id of ["left","right","jump","fire"]){
   const b=$(id);
