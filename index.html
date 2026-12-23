@@ -21,32 +21,75 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #jump{width:96px;border-radius:50%;height:80px;font-size:17px}
 #dirs,#acts{display:flex;gap:10px;align-items:flex-end}
 #fire{border-radius:50%;width:72px;height:72px;font-size:17px}
-#again,#view,#who,#build{padding:4px 10px}
+#again,#view,#who,#build,#lvl,#to-menu{padding:4px 10px;background:#ffffff2b;color:inherit;border:2px solid #ffffff80;border-radius:10px;font:inherit}
+#lvl option{background:#2b3038;color:#f2f2ee}
 #hud{flex-wrap:wrap}
 #build{font-size:12px}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 25%,#3c4654 0%,#1d2229 72%)}
+#menu.hidden{display:none}
+.menu-card{width:min(420px,100%);background:#232830e6;border:2px solid #ffffff40;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px #0008}
+.menu-head{display:flex;align-items:center;gap:14px}
+.menu-head img{width:76px;height:76px;border-radius:16px;border:2px solid #ffffff55;object-fit:cover;flex:none}
+.menu-head h1{margin:0;font-size:24px;letter-spacing:.4px}
+.menu-sub{margin:2px 0 0;font-size:13px;color:#cfd6de}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dce2e8}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{padding:9px 10px;border-radius:12px;font-size:14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#f2f2ee;color:#1d2229;border-color:#f2f2ee}
+#start-level{padding:9px 10px;border-radius:12px;background:#ffffff24;color:inherit;border:2px solid #ffffff66;font:inherit}
+#start-level option{background:#232830;color:#f2f2ee}
+#start-run{padding:11px 14px;border-radius:12px;font-size:16px;background:#2e9e5b;border-color:#7ce0a3;color:#fff;cursor:pointer}
+.summary-box{background:#00000044;border:1px solid #ffffff30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.summary-row{display:flex;justify-content:space-between;gap:10px}
 @media (orientation:landscape){#pad{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom,0);pointer-events:none;padding:12px 24px}button{pointer-events:auto}}
 </style>
 </head>
 <body>
-<div id="hud"><span id="info"></span><button id="who">Play as her</button><button id="view">Show flat</button><button id="again">Restart</button><button id="build" title="Force refresh"></button></div>
+<div id="hud"><span id="info"></span><button id="to-menu">Menu</button><select id="lvl" aria-label="Level"></select><button id="who">Play as her</button><button id="view">Show flat</button><button id="again">Restart</button><button id="build" title="Force refresh"></button></div>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="game-title">
+  <div class="menu-card">
+    <div class="menu-head">
+      <img src="app-icons/app-icon-512.png" alt="Adventurer icon">
+      <div>
+        <h1 id="game-title">Adventurer</h1>
+        <p class="menu-sub">Full-biome gauntlet</p>
+      </div>
+    </div>
+    <div class="field">
+      <span>Character</span>
+      <div class="seg">
+        <button type="button" id="pick-him" aria-pressed="true">Him</button>
+        <button type="button" id="pick-her" aria-pressed="false">Her</button>
+      </div>
+    </div>
+    <label class="field" for="start-level">
+      <span>Starting Level</span>
+      <select id="start-level"></select>
+    </label>
+    <div id="summary" class="summary-box" hidden></div>
+    <button type="button" id="start-run">Start Run</button>
+  </div>
+</div>
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="pad">
 <div id="dirs"><button class="k" id="left" aria-label="Left">◀</button><button class="k" id="right" aria-label="Right">▶</button></div>
 <div id="acts"><button class="k" id="fire">Fire</button><button class="k" id="jump">Jump</button></div>
 </div>
 <script src="version.js"></script>
+<script src="js/biome-registry.js"></script>
+<script src="biomes/ruins/biome.js"></script>
+<script src="biomes/rooftops/biome.js"></script>
+<script src="biomes/canyon/biome.js"></script>
+<script src="biomes/snow/biome.js"></script>
+<script src="biomes/salt/biome.js"></script>
+<script src="biomes/cavern/biome.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/render.js"></script>
 <script>
-// Edit the level here. # ground, = ledge, E walker, F flyer, B blaster, G goal, P start
-const parts=[
-["","","","","","","         ===","                   ","  P          E     ","####################"],
-["","","","","      B","     ===","","  ==        ==","        E          E","#########   ########"],
-["","","","          F","","        ====","    ===","                E","  ##       E    ####","#######   #########"],
-["","","","     F         F","","   ===      ===","","","     E    E    E","#####################"],
-["","","","","            ==","         ==","      ##","    ####        G","  ######       ","#########   ########"]
-];
+const $=id=>document.getElementById(id);
+const assetCache={};
+let levelIdx=0,level=self.LEVELS[0],parts=level.parts,biomeAssets,W=20*parts.length;
 const map=[];
-for(let y=0;y<10;y++)map[y]=parts.map(p=>(p[y]||"").padEnd(20).slice(0,20)).join("");
-const W=map[0].length,$=id=>document.getElementById(id);
 const solid=(x,y)=>x<0||x>=W||(y>=0&&y<10&&"#=".includes(map[y][x]));
 let p,foes,shots,item,goal,state,coyote,buffer,cool,kills,time;
 const keys={left:0,right:0,jump:0,fire:0};
@@ -76,11 +119,22 @@ function move(o,dt){
   return wall;
 }
 function press(k,on){
-  if(k=="jump"&&on&&!keys.jump){buffer=.12;if(state!="play")reset()}
+  if(inMenu)return;
+  if(k=="jump"&&on&&!keys.jump){
+    buffer=.12;
+    if(state=="next"){
+      runPos++;
+      loadLevel(runOrder[runPos]);
+    }else if(state=="won"){
+      openMenu(runTimes);
+    }else if(state!="play"){
+      reset();
+    }
+  }
   keys[k]=on;
 }
 function update(dt){
-  if(state!="play")return;
+  if(inMenu||state!="play")return;
   time+=dt;
   const dir=keys.right-keys.left;
   p.vx+=Math.max(-50*dt,Math.min(50*dt,dir*6.5-p.vx));
@@ -115,11 +169,79 @@ function update(dt){
   }
   shots=shots.filter(s=>s.life>0);
   if(p.y>11)state="lost";
-  if(hit(p,goal))state="won";
+  if(hit(p,goal)){
+    runTimes.push({name:level.name,time});
+    if(runPos+1<runOrder.length)state="next";
+    else state="won";
+  }
 }
 const cv=$("c"),g=cv.getContext("2d");
-let deep=true,her=false;
-$("who").onclick=e=>{her=!her;e.target.textContent=her?"Play as him":"Play as her";e.target.blur()};
+const renderer=self.createRenderer(cv,g);
+const lvlSel=$("lvl");
+self.LEVELS.forEach((lv,i)=>{
+  const opt=document.createElement("option");
+  opt.value=String(i);
+  opt.textContent=`${i+1}. ${lv.name}`;
+  lvlSel.appendChild(opt);
+});
+function loadLevel(idx){
+  levelIdx=(idx+self.LEVELS.length)%self.LEVELS.length;
+  level=self.LEVELS[levelIdx];
+  parts=level.parts;
+  W=20*parts.length;
+  for(let y=0;y<10;y++)map[y]=parts.map(p=>(p[y]||"").padEnd(20).slice(0,20)).join("");
+  biomeAssets=assetCache[level.biome]||(assetCache[level.biome]=self.createBiomeAssets(g,level.biome));
+  lvlSel.value=String(levelIdx);
+  reset();
+}
+const startSel=$("start-level");
+self.LEVELS.forEach((lv,i)=>{
+  const opt=document.createElement("option");
+  opt.value=String(i);
+  opt.textContent=`${i+1}. ${lv.name}`;
+  startSel.appendChild(opt);
+});
+lvlSel.onchange=e=>{loadLevel(+e.target.value);e.target.blur()};
+function openMenu(summaryRows=null){
+  inMenu=true;
+  keys.left=keys.right=keys.jump=keys.fire=0;
+  startSel.value=String(levelIdx);
+  syncCharacterUI();
+  const box=$("summary");
+  if(summaryRows&&summaryRows.length){
+    const total=summaryRows.reduce((s,r)=>s+r.time,0);
+    box.innerHTML=
+      `<strong>Run Complete</strong>`+
+      summaryRows.map(r=>`<div class="summary-row"><span>${r.name}</span><span>${r.time.toFixed(2)}s</span></div>`).join("")+
+      `<div class="summary-row"><strong>Total</strong><strong>${total.toFixed(2)}s</strong></div>`;
+    box.hidden=false;
+  }else{
+    box.hidden=true;
+    box.innerHTML="";
+  }
+  $("menu").classList.remove("hidden");
+}
+function startRun(startIdx){
+  const n=self.LEVELS.length;
+  const start=((startIdx%n)+n)%n;
+  runOrder=Array.from({length:n},(_,i)=>(start+i)%n);
+  runPos=0;
+  runTimes=[];
+  inMenu=false;
+  $("menu").classList.add("hidden");
+  loadLevel(runOrder[0]);
+}
+$("start-run").onclick=()=>startRun(+startSel.value);
+$("to-menu").onclick=e=>{e.target.blur();openMenu()};
+let deep=true,her=false,inMenu=true,runOrder=[],runPos=0,runTimes=[];
+function syncCharacterUI(){
+  $("who").textContent=her?"Play as him":"Play as her";
+  $("pick-him").setAttribute("aria-pressed",String(!her));
+  $("pick-her").setAttribute("aria-pressed",String(her));
+}
+$("who").onclick=e=>{her=!her;syncCharacterUI();e.target.blur()};
+$("pick-him").onclick=()=>{her=false;syncCharacterUI()};
+$("pick-her").onclick=()=>{her=true;syncCharacterUI()};
 // 16x24 pixel hero drawn facing right, feet on the bottom of the hitbox
 const load=n=>{const i=new Image();i.src="sprites/"+n+".png";return i};
 const art={him:[load("him"),load("him_revolver")],her:[load("her"),load("her_revolver")]};
@@ -157,30 +279,19 @@ function draw(){
   if(cv.width!=Math.round(cw*d)||cv.height!=Math.round(ch*d)){cv.width=Math.round(cw*d);cv.height=Math.round(ch*d)}
   const t=Math.min(ch/10,cw/11),vw=cw/t,oy=(ch-t*10)/2;
   const cam=Math.max(0,Math.min(W-vw,p.x-vw*.4));
-  g.setTransform(d,0,0,d,0,0);g.fillStyle="#aab4bf";g.fillRect(0,0,cw,ch);
+g.setTransform(d,0,0,d,0,0);
   const e=deep?t*.28:0;
-  // background hills: farther layers scroll more slowly
-  if(deep)for(const [speed,color,base,size] of [[.15,"#98a3b0",7,3.2],[.4,"#85909d",9,2.4]]){
-    g.fillStyle=color;const gap=size*2.2;
-    for(let i=Math.floor(cam*speed/gap)-1;i*gap<cam*speed+vw+gap;i++){
-      g.beginPath();g.ellipse((i*gap-cam*speed)*t,oy+base*t,size*t*1.4,size*t*(i%2?1:.7),0,Math.PI,0);g.fill();
-      g.fillRect((i*gap-cam*speed-size*1.4)*t,oy+base*t-1,size*t*2.8,ch);
+  renderer.drawSkyAndParallax(biomeAssets.biome, cw, ch, cam, vw, t, oy, deep, time);
+  renderer.drawWorldTiles({ map, W, solid }, biomeAssets, cam, vw, t, oy, e);
+  const box=(o,c)=>{
+    if(e){
+      const x=(o.x-cam)*t,y=oy+o.y*t,w=o.w*t,h=o.h*t;
+      const poly=(pts,shade)=>{g.beginPath();pts.forEach(([px,py],i)=>i?g.lineTo(px,py):g.moveTo(px,py));g.closePath();g.fillStyle=c;g.fill();g.fillStyle=shade;g.fill()};
+      poly([[x,y],[x+e,y-e],[x+w+e,y-e],[x+w,y]],"#ffffff55");
+      poly([[x+w,y],[x+w+e,y-e],[x+w+e,y+h-e],[x+w,y+h]],"#00000055");
     }
-  }
-  const poly=(c,shade,pts)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill();g.fillStyle=shade;g.fill()};
-  const sides=(o,c,top=true,side=true)=>{
-    if(!e)return;
-    const x=(o.x-cam)*t,y=oy+o.y*t,w=o.w*t,h=o.h*t;
-    if(top)poly(c,"#ffffff55",[[x,y],[x+e,y-e],[x+w+e,y-e],[x+w,y]]);
-    if(side)poly(c,"#00000055",[[x+w,y],[x+w+e,y-e],[x+w+e,y+h-e],[x+w,y+h]]);
+    g.fillStyle=c;g.fillRect((o.x-cam)*t,oy+o.y*t,o.w*t+.5,o.h*t+.5);
   };
-  const front=(o,c)=>{g.fillStyle=c;g.fillRect((o.x-cam)*t,oy+o.y*t,o.w*t+.5,o.h*t+.5)};
-  const box=(o,c)=>{sides(o,c);front(o,c)};
-  const tiles=[];
-  map.forEach((r,y)=>{for(let x=Math.max(0,Math.floor(cam)-1);x<cam+vw&&x<W;x++)if(solid(x,y))tiles.push({x,y,w:1,h:1,c:r[x]=="="?"#6d7682":"#4a515c"})});
-  // all depth faces first, then all front faces on top
-  for(const o of tiles)sides(o,o.c,!solid(o.x,o.y-1),!solid(o.x+1,o.y));
-  for(const o of tiles)front(o,o.c);
   if(deep)for(const o of [p,...foes.filter(f=>!f.dead)]){
     const x=Math.floor(o.x+o.w/2);let y=Math.max(0,Math.floor(o.y+o.h-.05));
     while(y<10&&!solid(x,y))y++;
@@ -193,8 +304,10 @@ function draw(){
   hero(cam,t,oy);
   if(state!="play"){
     g.fillStyle="#000b";g.fillRect(0,0,cw,ch);g.fillStyle="#fff";g.textAlign="center";g.font="600 20px system-ui";
-    g.fillText(state=="won"?"You made it in "+time.toFixed(1)+" seconds":"Ouch, try again",cw/2,ch/2-12);
-    g.fillText("Press Jump to play",cw/2,ch/2+18);
+	const title=state=="next"?"Cleared in "+time.toFixed(2)+"s":state=="won"?"Final stage cleared in "+time.toFixed(2)+"s":"Ouch, try again";
+    const sub=state=="next"?"Press Jump for next level":state=="won"?"Press Jump for time summary":"Press Jump to restart";
+    g.fillText(title,cw/2,ch/2-12);
+    g.fillText(sub,cw/2,ch/2+18);
   }
   $("info").textContent=(p.gun?"Revolver":"No revolver")+", "+kills+" down";
 }
@@ -223,7 +336,9 @@ function loop(now){
   while(acc>=1/120){update(1/120);acc-=1/120}
   draw();requestAnimationFrame(loop);
 }
-reset();requestAnimationFrame(loop);
+loadLevel(0);
+openMenu();
+requestAnimationFrame(loop);
 
 // build stamp: tap to drop this app's service worker and caches, then reload from the server
 $("build").textContent=self.BUILD;
@@ -236,7 +351,7 @@ $("build").onclick=async()=>{
   if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.unregister()}
   if(self.caches)for(const k of await caches.keys())if(k.startsWith("adventurer-"))await caches.delete(k);
   // also refresh the browser's ordinary HTTP cache
-  await Promise.allSettled(["./","index.html","version.js","manifest.json",...Object.values(art).flat().map(i=>i.src)].map(u=>fetch(u,{cache:"reload"})));
+  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js",...Object.values(art).flat().map(i=>i.src)].map(u=>fetch(u,{cache:"reload"})));
   location.reload();
 };
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
