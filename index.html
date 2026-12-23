@@ -31,7 +31,46 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 .hero-banner{position:relative;width:min(240px,72vw);aspect-ratio:1/1;margin:0 auto;border-radius:20px;overflow:hidden;border:2px solid #ffffff66;box-shadow:0 12px 28px #0009}
 .hero-banner img{width:100%;height:100%;object-fit:cover;display:block}
 .hero-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#0e1217e6 0%,#0e121770 38%,#0e121700 72%);pointer-events:none}
-.hero-title{position:relative;z-index:1;margin:-44px 0 0;text-align:center;font-size:34px;line-height:1.05;font-style:italic;font-weight:800;letter-spacing:.5px;text-shadow:0 3px 12px #000;pointer-events:none}
+/*.hero-title{position:relative;z-index:1;margin:-44px 0 0;text-align:center;font-size:34px;line-height:1.05;font-style:italic;font-weight:800;letter-spacing:.5px;text-shadow:0 3px 12px #000;pointer-events:none}*/
+
+.hero-title{
+  position:relative;
+  z-index:1;
+  margin:-44px 0 0;
+  padding:0 .2em;
+  text-align:center;
+  font-family:"Arial Black",system-ui,sans-serif;
+  line-height:1.2;
+  font-style:italic;
+  font-weight:900;
+  letter-spacing:.5px;
+  text-transform:uppercase;
+  pointer-events:none;
+
+  transform:rotate(-4deg) skewX(-4deg);
+
+  background:linear-gradient(#d7261e 15%,#f7941d 50%,#ffe94a 85%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+
+  filter:
+    drop-shadow(1px 0 0 #1a0d00) drop-shadow(-1px 0 0 #1a0d00)
+    drop-shadow(0 1px 0 #1a0d00) drop-shadow(0 -1px 0 #1a0d00)
+    drop-shadow(3px 4px 0 #1a0d00)
+    drop-shadow(0 3px 12px #000);
+
+  white-space:nowrap;
+  font-size:clamp(24px,8vw,38px);
+}
+
+.hero-title span{
+  font-size:calc(var(--s) * 1em);
+  line-height:1;
+  /* raise smaller letters so their tops match the A */
+  vertical-align:calc((1.6 - var(--s)) * .72em / var(--s));
+}
+
 .menu-sub{margin:2px 0 4px;text-align:center;font-size:14px;font-style:italic;color:#dce3ea}
 .field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#dce2e8}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -52,7 +91,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
     <div class="hero-banner">
       <img src="app-icons/app-icon-512.png" alt="Adventurer icon">
     </div>
-    <h1 id="game-title" class="hero-title">Adventurer</h1>
+    <h1 id="game-title" class="hero-title" aria-label="Adventurer"><span aria-hidden="true" style="--s:1.6">A</span><span aria-hidden="true" style="--s:1.25">D</span><span aria-hidden="true" style="--s:1.2">V</span><span aria-hidden="true" style="--s:1.15">E</span><span aria-hidden="true" style="--s:1.1">N</span><span aria-hidden="true" style="--s:1.05">T</span><span aria-hidden="true" style="--s:1">U</span><span aria-hidden="true" style="--s:.95">R</span><span aria-hidden="true" style="--s:.9">E</span><span aria-hidden="true" style="--s:.85">R</span></h1>
     <p class="menu-sub">Full-biome gauntlet</p>
     <div class="field">
       <span>Character</span>
