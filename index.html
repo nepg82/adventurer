@@ -88,6 +88,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 .badge-pacifist{background:#1f5c37cc;color:#b7f5cf;border-color:#57d68d}
 .badge-sweep{background:#6b5212cc;color:#ffe680;border-color:#f2c230}
 .summary-badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.summary-ko{min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
 @media (orientation:landscape){#pad{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom,0);pointer-events:none;padding:12px 24px}button{pointer-events:auto}}
 @media (max-height:620px){
   #menu{align-items:flex-start}
@@ -226,7 +227,7 @@ function update(dt){
     const badges=[];
     if(!pickedUpGun&&kills===0)badges.push("pacifist");
     if(totalFoes>0&&kills>=totalFoes)badges.push("sweep");
-    runTimes.push({name:level.name,time,badges});
+    runTimes.push({name:level.name,time,kills,totalFoes,badges});
     if(runPos+1<runOrder.length)state="next";
     else state="won";
   }
@@ -258,15 +259,18 @@ function openMenu(summaryRows=null){
   const box=$("summary");
   if(summaryRows&&summaryRows.length){
     const total=summaryRows.reduce((s,r)=>s+r.time,0);
+    const totalKills=summaryRows.reduce((s,r)=>s+(r.kills||0),0);
+    const totalEnemies=summaryRows.reduce((s,r)=>s+(r.totalFoes||0),0);
     const badgeHtml=b=>b==="pacifist"
       ?`<span class="badge badge-pacifist">🛡 Pacifist</span>`
       :`<span class="badge badge-sweep">🛡 Clean Sweep</span>`;
     box.innerHTML=
       `<strong>Run Complete</strong>`+
-      summaryRows.map(r=>
-        `<div class="summary-row"><span>${r.name}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span></span></div>`
-      ).join("")+
-      `<div class="summary-row"><strong>Total</strong><strong>${total.toFixed(2)}s</strong></div>`+
+      summaryRows.map(r=>{
+        const ko=`${r.kills??"?"}/${r.totalFoes??"?"}`;
+        return `<div class="summary-row"><span>${r.name}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span><span class="summary-ko">${ko}</span></span></div>`;
+      }).join("")+
+      `<div class="summary-row"><strong>Total</strong><span class="summary-badges"><strong>${total.toFixed(2)}s</strong><strong class="summary-ko">${totalKills}/${totalEnemies}</strong></span></div>`+
       `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
     box.hidden=false;
     $("summary-menu").onclick=()=>{runTimes=[];openMenu()};
