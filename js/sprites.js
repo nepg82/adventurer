@@ -1,7 +1,8 @@
 self.SPRITE_MANIFEST = {
   p: {
     him: { plain: "sprites/p/him.png", armed: "sprites/p/him_revolver.png", frames: 9 },
-    her: { plain: "sprites/p/her.png", armed: "sprites/p/her_revolver.png", frames: 9 }
+    her: { plain: "sprites/p/her.png", armed: "sprites/p/her_revolver.png", frames: 9 },
+    trogdor: { plain: "sprites/p/trogdor.png", armed: "sprites/p/trogdor.png", frames: 4 } //need to add easter egg to select this one - long press on "Him" on main menu is what I'd like to use for the trigger, changing the splash screen tagline "Full-biome gauntlet" to "Burninating the Countryside!!" to notify the user
   },
   b: [
   	{ src: "sprites/b/reload.png", frames: 6, fps: 10 }
