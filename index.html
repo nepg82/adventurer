@@ -22,9 +22,12 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #jump{width:96px;border-radius:50%;height:80px;font-size:17px}
 #dirs,#acts{display:flex;gap:10px;align-items:flex-end}
 #fire{border-radius:50%;width:72px;height:72px;font-size:17px}
-#again,#view,#build,#to-menu{padding:4px 10px;background:#ffffff2b;color:inherit;border:2px solid #ffffff80;border-radius:10px;font:inherit}
+#again,#view,#to-menu{padding:4px 10px;background:#ffffff2b;color:inherit;border:2px solid #ffffff80;border-radius:10px;font:inherit}
 #hud{flex-wrap:wrap}
-#build{font-size:12px}
+#build{padding:6px 10px;background:#ffffff1c;color:#dce2e8;border:1px solid #ffffff55;border-radius:10px;font:inherit;font-size:12px;cursor:pointer}
+.menu-footer{display:flex;justify-content:center;align-items:center;margin-top:2px}
+.summary-actions{display:flex;justify-content:flex-end;margin-top:4px}
+#summary-menu{padding:6px 12px;border-radius:10px;font-size:13px;cursor:pointer}
 #menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 25%,#3c4654 0%,#1d2229 72%)}
 #menu.hidden{display:none}
 .menu-card{width:min(420px,100%);background:#232830e6;border:2px solid #ffffff40;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px #0008}
@@ -80,12 +83,16 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #start-level option{background:#232830;color:#f2f2ee}
 #start-run{padding:11px 14px;border-radius:12px;font-size:16px;background:#2e9e5b;border-color:#7ce0a3;color:#fff;cursor:pointer}
 .summary-box{background:#00000044;border:1px solid #ffffff30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
-.summary-row{display:flex;justify-content:space-between;gap:10px}
+.summary-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.3px;line-height:1.2;border:1px solid}
+.badge-pacifist{background:#1f5c37cc;color:#b7f5cf;border-color:#57d68d}
+.badge-sweep{background:#6b5212cc;color:#ffe680;border-color:#f2c230}
+.summary-badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 @media (orientation:landscape){#pad{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom,0);pointer-events:none;padding:12px 24px}button{pointer-events:auto}}
 </style>
 </head>
 <body>
-<div id="hud"><span id="info"></span><button id="to-menu">Menu</button><button id="view">Show flat</button><button id="again">Restart</button><button id="build" title="Force refresh"></button></div>
+<div id="hud"><span id="info"></span><button id="to-menu">Menu</button><button id="view">Show flat</button><button id="again">Restart</button></div>
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="game-title">
   <div class="menu-card">
     <div class="hero-banner">
@@ -106,6 +113,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
     </label>
     <div id="summary" class="summary-box" hidden></div>
     <button type="button" id="start-run">Start Run</button>
+    <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
   </div>
 </div>
 <div id="wrap"><canvas id="c"></canvas></div>
@@ -123,21 +131,22 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 <script src="biomes/cavern/biome.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/render.js"></script>
+<script src="js/sprites.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const assetCache={};
 let levelIdx=0,level=self.LEVELS[0],parts=level.parts,biomeAssets,W=20*parts.length;
 const map=[];
 const solid=(x,y)=>x<0||x>=W||(y>=0&&y<10&&"#=".includes(map[y][x]));
-let p,foes,shots,item,goal,state,coyote,buffer,cool,kills,time;
+let p,foes,shots,item,goal,state,coyote,buffer,cool,kills,pickedUpGun,totalFoes,time;
 const keys={left:0,right:0,jump:0,fire:0};
 function reset(){
-  foes=[];shots=[];kills=0;time=0;coyote=buffer=cool=0;state="play";item=null;
+  foes=[];shots=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;coyote=buffer=cool=0;state="play";item=null;
   map.forEach((r,y)=>[...r].forEach((t,x)=>{
     if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:false,ground:false};
-    if(t=="E")foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0});
-    if(t=="F")foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x});
-    if(t=="B")item={x:x+.1,y:y+.2,w:.8,h:.8};
+    if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,spriteIdx:(x*7+y*13)%SPRITES.e.length});totalFoes++}
+    if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,spriteIdx:(x*5+y*11)%SPRITES.f.length});totalFoes++}
+    if(t=="B")item={x:x+.1,y:y+.2,w:.8,h:.8,spriteIdx:(x*3+y*7)%SPRITES.b.length};
     if(t=="G")goal={x,y:y-2,w:.8,h:3};
   }));
 }
@@ -181,7 +190,7 @@ function update(dt){
   if(buffer>0&&coyote>0){p.vy=-15.5;buffer=coyote=0}
   p.vy=Math.min(18,p.vy+(p.vy<0&&keys.jump?38:80)*dt);
   move(p,dt);
-  if(item&&hit(p,item)){p.gun=true;item=null}
+  if(item&&hit(p,item)){p.gun=true;pickedUpGun=true;item=null}
   cool-=dt;
   if(p.gun&&keys.fire&&cool<=0){cool=.3;shots.push({x:p.x+p.w/2+p.face*.65-.15,y:p.y+.05,w:.3,h:.2,v:p.face*13,life:.6})}
   for(const s of shots){
@@ -210,7 +219,10 @@ function update(dt){
   const flagPlane=goal.x+.36;
   const inFlagBand=p.y+p.h>=goal.y-1.5&&p.y<=goal.y+goal.h+1;
   if(inFlagBand&&p.x+p.w>=flagPlane){
-    runTimes.push({name:level.name,time});
+    const badges=[];
+    if(!pickedUpGun&&kills===0)badges.push("pacifist");
+    if(totalFoes>0&&kills>=totalFoes)badges.push("sweep");
+    runTimes.push({name:level.name,time,badges});
     if(runPos+1<runOrder.length)state="next";
     else state="won";
   }
@@ -241,11 +253,18 @@ function openMenu(summaryRows=null){
   const box=$("summary");
   if(summaryRows&&summaryRows.length){
     const total=summaryRows.reduce((s,r)=>s+r.time,0);
+    const badgeHtml=b=>b==="pacifist"
+      ?`<span class="badge badge-pacifist">🛡 Pacifist</span>`
+      :`<span class="badge badge-sweep">🛡 Clean Sweep</span>`;
     box.innerHTML=
       `<strong>Run Complete</strong>`+
-      summaryRows.map(r=>`<div class="summary-row"><span>${r.name}</span><span>${r.time.toFixed(2)}s</span></div>`).join("")+
-      `<div class="summary-row"><strong>Total</strong><strong>${total.toFixed(2)}s</strong></div>`;
+      summaryRows.map(r=>
+        `<div class="summary-row"><span>${r.name}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span></span></div>`
+      ).join("")+
+      `<div class="summary-row"><strong>Total</strong><strong>${total.toFixed(2)}s</strong></div>`+
+      `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
     box.hidden=false;
+    $("summary-menu").onclick=()=>{runTimes=[];openMenu()};
   }else{
     box.hidden=true;
     box.innerHTML="";
@@ -271,21 +290,48 @@ function syncCharacterUI(){
 }
 $("pick-him").onclick=()=>{her=false;syncCharacterUI()};
 $("pick-her").onclick=()=>{her=true;syncCharacterUI()};
-// 16x24 pixel hero drawn facing right, feet on the bottom of the hitbox
-const load=n=>{const i=new Image();i.src="sprites/"+n+".png";return i};
-const art={him:[load("him"),load("him_revolver")],her:[load("her"),load("her_revolver")]};
+const loadImg=src=>{const i=new Image();i.src=src;return i};
 const ready=i=>i.complete&&i.naturalWidth>0;
-// sheets: nine 256px cells (0-5 run, 6 idle, 7 jump, 8 fall)
+const manifest=self.SPRITE_MANIFEST||{p:{him:{plain:"sprites/p/him.png",armed:"sprites/p/him_revolver.png",frames:9},her:{plain:"sprites/p/her.png",armed:"sprites/p/her_revolver.png",frames:9}},b:[],e:[],f:[]};
+const SPRITES={
+  p:Object.fromEntries(
+    Object.entries(manifest.p).map(([k,v])=>[k,{
+      plain:loadImg(v.plain),
+      armed:loadImg(v.armed),
+      frames:v.frames||9
+    }])
+  ),
+  b:manifest.b.map(s=>({...s,img:loadImg(s.src)})),
+  e:manifest.e.map(s=>({...s,img:loadImg(s.src)})),
+  f:manifest.f.map(s=>({...s,img:loadImg(s.src)}))
+};
+const ALL_SPRITE_SRCS=[
+  ...Object.values(manifest.p).flatMap(c=>[c.plain,c.armed]),
+  ...[...manifest.b,...manifest.e,...manifest.f].map(s=>s.src)
+];
+function drawStrip(entry,frame,cx,bottomY,size,face=1,bobY=0){
+  const img=entry.img;
+  if(!ready(img))return false;
+  const fw=img.naturalWidth/entry.frames,fh=img.naturalHeight;
+  const idx=((frame%entry.frames)+entry.frames)%entry.frames;
+  g.save();
+  g.translate(cx,bottomY+bobY-size);
+  g.scale(face,1);
+  g.imageSmoothingEnabled=true;
+  g.imageSmoothingQuality="high";
+  g.drawImage(img,idx*fw,0,fw,fh,-size/2,0,size,size);
+  g.restore();
+  return true;
+}
+// 16x24 pixel hero drawn facing right, feet on the bottom of the hitbox
 function hero(cam,t,oy){
-  const [plain,armed]=art[her?"her":"him"];
-  const img=p.gun&&ready(armed)?armed:plain;
+  const sheet=SPRITES.p[her?"her":"him"];
+  const img=p.gun&&ready(sheet.armed)?sheet.armed:sheet.plain;
   if(ready(img)){
     const size=t*1.5,air=!p.ground;
     const frame=air?(p.vy<0?7:8):Math.abs(p.vx)>.5?Math.floor(p.x*1.9)%6:6;
-    g.save();g.translate((p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t-size);g.scale(p.face,1);
-    g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
-    g.drawImage(img,frame*256,0,256,256,-size/2,0,size,size);
-    g.restore();return;
+    drawStrip({img,frames:sheet.frames},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
+    return;
   }
   const s=t/16,left=(p.x+p.w/2-cam)*t-8*s,top=oy+(p.y+p.h)*t-24*s;
   const r=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(left+(p.face>0?x:16-x-w)*s,top+y*s,w*s+.5,h*s+.5)};
@@ -326,10 +372,66 @@ g.setTransform(d,0,0,d,0,0);
     while(y<10&&!solid(x,y))y++;
     if(y<10){g.fillStyle="#0005";g.beginPath();g.ellipse((o.x+o.w/2-cam)*t+e/2,oy+y*t-e/2,o.w*t*.55,e*.35,0,0,7);g.fill()}
   }
-  box({x:goal.x+.3,y:goal.y,w:.12,h:3},"#222");box({x:goal.x+.42,y:goal.y,w:.8,h:.6},"#2e9e5b");
-  if(item)box(item,"#f2b01e");
-  for(const f of foes)if(!f.dead)box(f,f.fly!==undefined?"#8a4fc9":"#d2453b");
-  for(const s of shots)box(s,"#ffd84a");
+{
+  const poleX=(goal.x+.36-cam)*t, topY=oy+goal.y*t, poleH=goal.h*t;
+  const sway=Math.sin(time*6)*t*.08;
+  // mast
+  g.fillStyle="#2a2e35";
+  g.fillRect(poleX-t*.04, topY, t*.08, poleH);
+  // finial ball
+  g.fillStyle="#e5b84b";
+  g.beginPath();
+  g.arc(poleX, topY, t*.07, 0, Math.PI*2);
+  g.fill();
+  // waving pennant
+  const fw=t*.95, fh=t*.55;
+  g.fillStyle="#2e9e5b";
+  g.beginPath();
+  g.moveTo(poleX+t*.03, topY+t*.06);
+  g.quadraticCurveTo(poleX+fw*.55, topY+t*.06+sway, poleX+fw, topY+fh*.35-sway*.6);
+  g.lineTo(poleX+fw-t*.12, topY+fh*.55);
+  g.quadraticCurveTo(poleX+fw*.55, topY+fh+sway, poleX+t*.03, topY+fh);
+  g.closePath();
+  g.fill();
+  // highlight strip along top of cloth
+  g.strokeStyle="#7ce0a3aa";
+  g.lineWidth=Math.max(1.5, t*.03);
+  g.stroke();
+}
+  if(item){
+    const s=SPRITES.b[item.spriteIdx||0];
+    const frame=Math.floor(time*s.fps);
+    if(!drawStrip(s,frame,(item.x+item.w/2-cam)*t,oy+(item.y+item.h)*t,t*1.15,1,Math.sin(time*5)*t*.08)){
+      box(item,"#f2b01e");
+    }
+  }
+  for(const f of foes){
+    if(f.dead)continue;
+    const isFly=f.fly!==undefined;
+    const list=isFly?SPRITES.f:SPRITES.e;
+    const s=list[(f.spriteIdx||0)%list.length];
+    const frame=Math.floor(time*s.fps);
+    const face=f.vx>=0?-1:1;
+    if(!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,t*(isFly?1.25:1.35),face)){
+      box(f,isFly?"#8a4fc9":"#d2453b");
+    }
+  }
+  for(const s of shots){
+  const x=(s.x-cam)*t, y=oy+s.y*t, w=s.w*t, h=s.h*t;
+  const dir=s.v>=0?1:-1;
+  g.save();
+  g.fillStyle="#ffd84a";
+  g.beginPath();
+  g.roundRect(x, y, w, h, h/2);
+  g.fill();
+  // subtle motion trail behind the slug
+  const grad=g.createLinearGradient(dir>0?x+w:x, 0, dir>0?x-w*1.6:x+w*2.6, 0);
+  grad.addColorStop(0, "#fff3a1aa");
+  grad.addColorStop(1, "#ffd84a00");
+  g.fillStyle=grad;
+  g.fillRect(dir>0?x-w*1.2:x+w*0.2, y, w*1.4, h);
+  g.restore();
+}
   hero(cam,t,oy);
   if(state!="play"){
     g.fillStyle="#000b";g.fillRect(0,0,cw,ch);g.fillStyle="#fff";g.textAlign="center";g.font="600 20px system-ui";
@@ -337,6 +439,14 @@ g.setTransform(d,0,0,d,0,0);
     const sub=state=="next"?"Press Jump for next level":state=="won"?"Press Jump for time summary":"Press Jump to restart";
     g.fillText(title,cw/2,ch/2-12);
     g.fillText(sub,cw/2,ch/2+18);
+    const last=runTimes[runTimes.length-1];
+    const earned=(state=="next"||state=="won")?last?.badges||[]:[];
+    if(earned.length){
+      const label=earned.map(b=>b==="pacifist"?"PACIFIST":"CLEAN SWEEP").join(" · ");
+      g.fillStyle=earned.includes("sweep")?"#f2c230":"#7ce0a3";
+      g.font="700 15px system-ui";
+      g.fillText(label,cw/2,ch/2+48);
+    }
   }
   $("info").textContent=(p.gun?"Gun":"No gun")+", "+kills+" down";
 }
@@ -370,7 +480,7 @@ openMenu();
 requestAnimationFrame(loop);
 
 // build stamp: tap to drop this app's service worker and caches, then reload from the server
-$("build").textContent=self.BUILD;
+$("build").textContent="Build number: "+self.BUILD;
 $("build").onclick=async()=>{
   const b=$("build");b.textContent="Refreshing";
   try{
@@ -380,7 +490,7 @@ $("build").onclick=async()=>{
   if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.unregister()}
   if(self.caches)for(const k of await caches.keys())if(k.startsWith("adventurer-"))await caches.delete(k);
   // also refresh the browser's ordinary HTTP cache
-  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js",...Object.values(art).flat().map(i=>i.src)].map(u=>fetch(u,{cache:"reload"})));
+  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js","js/sprites.js",...ALL_SPRITE_SRCS].map(u=>fetch(u,{cache:"reload"})));
   location.reload();
 };
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});

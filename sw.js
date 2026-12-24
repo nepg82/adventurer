@@ -7,11 +7,16 @@ const CORE = ['./', 'index.html', 'version.js', 'manifest.json',
   'biomes/ruins/biome.js', 'biomes/rooftops/biome.js',
   'biomes/canyon/biome.js', 'biomes/snow/biome.js',
   'biomes/salt/biome.js', 'biomes/cavern/biome.js',
-  'js/levels.js', 'js/render.js'];
-const EXTRA = ['sprites/him.png', 'sprites/him_revolver.png',
-  'sprites/her.png', 'sprites/her_revolver.png',
-  'tiles/ruins_ground.png', 'tiles/ruins_ledge.png', 'tiles/rooftops_ground.png',
-  'tiles/rooftops_ledge.png', 'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'];
+  'js/levels.js', 'js/render.js', 'js/sprites.js'];
+const EXTRA = [
+  'sprites/p/him.png', 'sprites/p/him_revolver.png',
+  'sprites/p/her.png', 'sprites/p/her_revolver.png',
+  'sprites/b/reload.png',
+  'sprites/e/bones.png', 'sprites/e/jim.png', 'sprites/e/johnwayne.png',
+  'sprites/e/korg.png', 'sprites/e/spud.png',
+  'sprites/f/drake.png',
+  'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'
+];
 const fresh = url => new Request(url, { cache: 'reload' });
 
 self.addEventListener('install', e => e.waitUntil((async () => {
