@@ -28,9 +28,9 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 .menu-footer{display:flex;justify-content:center;align-items:center;margin-top:2px}
 .summary-actions{display:flex;justify-content:flex-end;margin-top:4px}
 #summary-menu{padding:6px 12px;border-radius:10px;font-size:13px;cursor:pointer}
-#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 25%,#3c4654 0%,#1d2229 72%)}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(circle at 50% 25%,#3c4654 0%,#1d2229 72%)}
 #menu.hidden{display:none}
-.menu-card{width:min(420px,100%);background:#232830e6;border:2px solid #ffffff40;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px #0008}
+.menu-card{width:min(420px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#232830e6;border:2px solid #ffffff40;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px #0008}
 .hero-banner{position:relative;width:min(240px,72vw);aspect-ratio:1/1;margin:0 auto;border-radius:20px;overflow:hidden;border:2px solid #ffffff66;box-shadow:0 12px 28px #0009}
 .hero-banner img{width:100%;height:100%;object-fit:cover;display:block}
 .hero-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,#0e1217e6 0%,#0e121770 38%,#0e121700 72%);pointer-events:none}
@@ -89,6 +89,10 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 .badge-sweep{background:#6b5212cc;color:#ffe680;border-color:#f2c230}
 .summary-badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 @media (orientation:landscape){#pad{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom,0);pointer-events:none;padding:12px 24px}button{pointer-events:auto}}
+@media (max-height:620px){
+  #menu{align-items:flex-start}
+  .menu-card{max-height:none;margin:auto}
+}
 </style>
 </head>
 <body>
@@ -99,7 +103,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
       <img src="app-icons/app-icon-512.png" alt="Adventurer icon">
     </div>
     <h1 id="game-title" class="hero-title" aria-label="Adventurer"><span aria-hidden="true" style="--s:1.6">A</span><span aria-hidden="true" style="--s:1.25">D</span><span aria-hidden="true" style="--s:1.2">V</span><span aria-hidden="true" style="--s:1.15">E</span><span aria-hidden="true" style="--s:1.1">N</span><span aria-hidden="true" style="--s:1.05">T</span><span aria-hidden="true" style="--s:1">U</span><span aria-hidden="true" style="--s:.95">R</span><span aria-hidden="true" style="--s:.9">E</span><span aria-hidden="true" style="--s:.85">R</span></h1>
-    <p class="menu-sub">Full-biome gauntlet</p>
+    <p id="menu-tagline" class="menu-sub">Full-biome gauntlet</p>
     <div class="field">
       <span>Character</span>
       <div class="seg">
@@ -248,6 +252,7 @@ self.LEVELS.forEach((lv,i)=>{
 function openMenu(summaryRows=null){
   inMenu=true;
   keys.left=keys.right=keys.jump=keys.fire=0;
+  if(character==="trogdor")character="him";
   startSel.value=String(levelIdx);
   syncCharacterUI();
   const box=$("summary");
@@ -283,16 +288,39 @@ function startRun(startIdx){
 }
 $("start-run").onclick=()=>startRun(+startSel.value);
 $("to-menu").onclick=e=>{e.target.blur();openMenu()};
-let deep=true,her=false,inMenu=true,runOrder=[],runPos=0,runTimes=[];
+const TAGLINE_DEFAULT="Full-biome gauntlet";
+const TAGLINE_TROGDOR="Burninating the Countryside!!";
+let deep=true,character="him",trogdorUnlocked=false,inMenu=true,runOrder=[],runPos=0,runTimes=[];
 function syncCharacterUI(){
-  $("pick-him").setAttribute("aria-pressed",String(!her));
-  $("pick-her").setAttribute("aria-pressed",String(her));
+  const isTrogdor=character==="trogdor";
+  $("pick-him").setAttribute("aria-pressed",String(character==="him"||isTrogdor));
+  $("pick-her").setAttribute("aria-pressed",String(character==="her"));
+  $("menu-tagline").textContent=isTrogdor?TAGLINE_TROGDOR:TAGLINE_DEFAULT;
 }
-$("pick-him").onclick=()=>{her=false;syncCharacterUI()};
-$("pick-her").onclick=()=>{her=true;syncCharacterUI()};
+let himHoldTimer=null,himLongPressed=false;
+const clearHimHold=()=>{clearTimeout(himHoldTimer);himHoldTimer=null};
+const himBtn=$("pick-him");
+himBtn.addEventListener("pointerdown",e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  himLongPressed=false;
+  clearHimHold();
+  himHoldTimer=setTimeout(()=>{
+    himLongPressed=true;
+    character=character==="trogdor"?"him":"trogdor";
+    if(character==="trogdor")trogdorUnlocked=true;
+    syncCharacterUI();
+  },700);
+});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>himBtn.addEventListener(ev,clearHimHold));
+himBtn.addEventListener("click",e=>{
+  if(himLongPressed){e.preventDefault();himLongPressed=false;return}
+  character="him";
+  syncCharacterUI();
+});
+$("pick-her").onclick=()=>{character="her";syncCharacterUI()};
 const loadImg=src=>{const i=new Image();i.src=src;return i};
 const ready=i=>i.complete&&i.naturalWidth>0;
-const manifest=self.SPRITE_MANIFEST||{p:{him:{plain:"sprites/p/him.png",armed:"sprites/p/him_revolver.png",frames:9},her:{plain:"sprites/p/her.png",armed:"sprites/p/her_revolver.png",frames:9}},b:[],e:[],f:[]};
+const manifest=self.SPRITE_MANIFEST||{p:{him:{plain:"sprites/p/him.png",armed:"sprites/p/him_armed.png",frames:9},her:{plain:"sprites/p/her.png",armed:"sprites/p/her_armed.png",frames:9}},b:[],e:[],f:[]};
 const SPRITES={
   p:Object.fromEntries(
     Object.entries(manifest.p).map(([k,v])=>[k,{
@@ -325,25 +353,29 @@ function drawStrip(entry,frame,cx,bottomY,size,face=1,bobY=0){
 }
 // 16x24 pixel hero drawn facing right, feet on the bottom of the hitbox
 function hero(cam,t,oy){
-  const sheet=SPRITES.p[her?"her":"him"];
+  const isHer=character==="her";
+  const sheet=SPRITES.p[character]||SPRITES.p.him;
   const img=p.gun&&ready(sheet.armed)?sheet.armed:sheet.plain;
   if(ready(img)){
     const size=t*1.5,air=!p.ground;
-    const frame=air?(p.vy<0?7:8):Math.abs(p.vx)>.5?Math.floor(p.x*1.9)%6:6;
-    drawStrip({img,frames:sheet.frames},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
+    const frames=sheet.frames||9;
+    const frame=frames<=4
+      ?(air?1:Math.abs(p.vx)>.5?Math.floor(p.x*2.4)%frames:0)
+      :(air?(p.vy<0?7:8):Math.abs(p.vx)>.5?Math.floor(p.x*1.9)%6:6);
+    drawStrip({img,frames},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
     return;
   }
   const s=t/16,left=(p.x+p.w/2-cam)*t-8*s,top=oy+(p.y+p.h)*t-24*s;
   const r=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(left+(p.face>0?x:16-x-w)*s,top+y*s,w*s+.5,h*s+.5)};
   const air=!p.ground,run=!air&&Math.abs(p.vx)>.5,f=run?Math.floor(p.x*3)&3:0,bob=f&1?-1:0;
-  const skin=her?"#c98a5e":"#e8b48a",hair=her?"#3a2218":"#8a4b23",shirt=her?"#d9a21b":"#1f8a86",line="#1c1a22";
+  const skin=isHer?"#c98a5e":"#e8b48a",hair=isHer?"#3a2218":"#8a4b23",shirt=isHer?"#d9a21b":"#1f8a86",line="#1c1a22";
   // legs: [back x, back lift, front x, front lift]
   const [bx,bl,fx,fl]=air?(p.vy<0?[4,3,9,1]:[3,1,10,2]):run?[[3,0,10,1],[5,0,8,3],[10,1,3,0],[8,3,5,0]][f]:[5,0,8,0];
   for(const [x,l,c] of [[bx,bl,"#8d7a4e"],[fx,fl,"#b7a268"]]){r(c,x,17,3,4-l);r(skin,x,21-l,3,1);r(line,x,22-l,4,2)}
   r(line,4,9+bob,8,9);r(shirt,5,10+bob,6,7);r("#5b3a22",5,16+bob,6,1);
   r("#7a5a34",3,11+bob,2,5);
   r(line,4,1+bob,9,9);r(skin,6,4+bob,6,5);r(hair,5,2+bob,7,3);r(hair,5,4+bob,2,4);r(line,10,5+bob,1,2);
-  if(her){r(hair,3,4+bob,2,3);r(hair,2,air?4:6+bob,2,4)}
+  if(isHer){r(hair,3,4+bob,2,3);r(hair,2,air?4:6+bob,2,4)}
   r("#c8352e",5,9+bob,6,2);r("#c8352e",run||air?2:4,10+bob,run||air?3:1,2);
   if(p.gun){r(shirt,8,12+bob,4,2);r(skin,12,12+bob,2,2);r("#444a55",13,11+bob,4,2)}
   else{const a=run?[2,0,-2,0][f]:0;r(line,7+a,11+bob,3,6);r(skin,8+a,14+bob,1,3);r(shirt,8+a,11+bob,1,3)}
