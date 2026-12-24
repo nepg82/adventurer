@@ -11,11 +11,16 @@ const CORE = ['./', 'index.html', 'version.js', 'manifest.json',
 const EXTRA = [
   'sprites/p/him.png', 'sprites/p/him_armed.png',
   'sprites/p/her.png', 'sprites/p/her_armed.png',
-  'sprites/p/trogdor.png',
+  'sprites/p/trogdor.png', 'sprites/p/trogdor_armed.png',
+  'sprites/p/ickis.png', 'sprites/p/ickis_armed.png',
+
   'sprites/b/reload.png',
+
   'sprites/e/bones.png', 'sprites/e/jim.png', 'sprites/e/johnwayne.png',
   'sprites/e/korg.png',
+
   'sprites/f/drake.png', 'sprites/f/spud.png',
+
   'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'
 ];
 const fresh = url => new Request(url, { cache: 'reload' });
