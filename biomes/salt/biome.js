@@ -18,9 +18,9 @@ self.registerBiome({
   capHighlight: '#ffffff',
   moteColor: '#ffffff',
   weather: 'haze',
-  tiles: {
+  tiles: { /*
     ground: 'tiles/salt_ground.png',
-    ledge: 'tiles/salt_ledge.png'
+    ledge: 'tiles/salt_ledge.png' */
   },
   buildPatterns(ctx, b) {
     const { makeCanvas, hash2 } = self.biomeUtils;

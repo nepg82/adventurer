@@ -19,9 +19,9 @@ self.registerBiome({
   vineColor: '#3f6b36',
   moteColor: '#d8f58a',
   weather: 'motes',
-  tiles: {
+  tiles: { /*
     ground: 'tiles/ruins_ground.png',
-    ledge: 'tiles/ruins_ledge.png'
+    ledge: 'tiles/ruins_ledge.png' */
   },
   buildPatterns(ctx, b) {
     const { makeCanvas, hash2 } = self.biomeUtils;
