@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adventurer — Level Editor (v4)</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #13171d;
+      --panel-2: #191f27;
+      --border: #28303c;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --err: #f85149;
+      --seam: #ff2a3c;
+      --tile: 30px;
+      --cols: 20;
+      --rows: 10;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 { font-size: 15px; margin: 0 8px 0 0; letter-spacing: 0.02em; }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+
+    button { cursor: pointer; user-select: none; }
+    button:hover { border-color: var(--accent); }
+    button.active { background: #1f3a5f; border-color: var(--accent); color: #fff; }
+    button.play-active { background: #164e32; border-color: var(--ok); color: #dcfce7; }
+    button.danger:hover { border-color: var(--err); color: #ffb4b0; }
+
+    .spacer { flex: 1; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr) 325px;
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .card h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .palette { display: grid; gap: 6px; }
+    .tool-btn { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      display: inline-grid;
+      place-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.2);
+      flex: 0 0 auto;
+    }
+
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .stage-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Continuous horizontal scroll viewport */
+    .scroll-viewport {
+      position: relative;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border: 2px solid #3c4756;
+      border-radius: 8px;
+      background: #07090c;
+      scrollbar-color: #3c4756 #0b0d10;
+    }
+
+    .world-stage {
+      position: relative;
+      width: max-content;
+      height: calc(var(--rows) * var(--tile));
+    }
+
+    .world-grid {
+      display: grid;
+      grid-template-rows: repeat(var(--rows), var(--tile));
+      grid-auto-flow: column;
+      grid-auto-columns: var(--tile);
+      touch-action: none;
+    }
+
+    .cell {
+      width: var(--tile);
+      height: var(--tile);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      display: grid;
+      place-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    .cell.active-frame-tint {
+      box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.14);
+    }
+
+    /* Red seam lines between frames */
+    .seam-lines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .seam-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--seam);
+      box-shadow: 0 0 8px rgba(255, 42, 60, 0.75);
+      transform: translateX(-1.5px);
+    }
+    .seam-tag {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(180, 18, 35, 0.9);
+      border: 1px solid rgba(255, 160, 170, 0.65);
+    }
+
+    #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .play-controls {
+      display: none;
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .play-controls.active { display: flex; }
+    .play-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pad-btn { min-width: 54px; height: 38px; font-weight: 700; }
+
+    .t-empty { background: #07090c; color: transparent; }
+    .t-ground { background: #4b5563; color: #e5e7eb; }
+    .t-ledge { background: #9a6b3a; color: #fff3d6; border-top: 3px solid #eab308; }
+    .t-walker { background: #7f1d1d; color: #fecaca; border-radius: 4px; }
+    .t-flyer { background: #4c1d95; color: #ddd6fe; border-radius: 999px; }
+    .t-blaster { background: #7c2d12; color: #fed7aa; }
+    .t-goal { background: #14532d; color: #86efac; outline: 2px solid #22c55e; outline-offset: -2px; }
+    .t-start { background: #1e3a8a; color: #93c5fd; outline: 2px solid #3b82f6; outline-offset: -2px; }
+
+    .frames-bar { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .frames-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .frames-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .frame-thumb {
+      flex: 0 0 auto;
+      width: 112px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px;
+      cursor: pointer;
+    }
+    .frame-thumb.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .frame-thumb canvas { display: block; width: 100%; height: auto; background: #07090c; border-radius: 3px; }
+    .frame-thumb .label {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .right-col { display: flex; flex-direction: column; gap: 12px; }
+    textarea {
+      width: 100%;
+      min-height: 250px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      resize: vertical;
+    }
+    .io-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .lint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+    .lint-ok { color: var(--ok); }
+    .lint-warn { color: var(--warn); }
+    .lint-err { color: var(--err); }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 8px; }
+    .status { font-size: 12px; color: var(--accent); min-height: 16px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Adventurer Level Editor</h1>
+    <label class="field">Name <input id="levelName" type="text" value="Temple Courtyard" /></label>
+    <label class="field">Biome <input id="levelBiome" type="text" value="ruins" style="width: 96px;" /></label>
+    <label class="field">Overlay
+      <select id="showChars">
+        <option value="chars">Glyphs</option>
+        <option value="clean">Color Only</option>
+      </select>
+    </label>
+    <button id="arcBtn" type="button">Jump Arc: Off</button>
+    <button id="pinArcBtn" type="button" title="Pin arc launch origin at last hovered tile (or clear)">Pin Origin</button>
+    <button id="playBtn" type="button">Playtest</button>
+    <span class="spacer"></span>
+    <button id="undoBtn" type="button" title="Ctrl/Cmd+Z">Undo</button>
+    <button id="clearDraftBtn" type="button" class="danger">Reset Sample</button>
+  </header>
+
+  <main class="workspace">
+    <aside class="card">
+      <h2>Tools</h2>
+      <div class="palette" id="palette"></div>
+      <div class="hint">
+        Continuous scroll with <span style="color:#ff5c6a;font-weight:700;">red seams</span> every 20 tiles.<br />
+        Left-drag to paint; right-click erases.<br />
+        Keys <code>1-8</code> tools, <code>[</code>/<code>]</code> frames.<br />
+        Playtest: <code>WASD</code>/Arrows + <code>Space</code> jump, <code>F</code> fire, <code>R</code> reset.
+      </div>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="stage-meta">
+        <span id="frameIndicator">Focus: Frame 0 / 7</span>
+        <span id="arcInfo">Arc: off</span>
+        <span id="cursorCoord">x: -, y: -</span>
+      </div>
+
+      <div class="scroll-viewport" id="scrollViewport">
+        <div class="world-stage" id="worldStage">
+          <div class="world-grid" id="worldGrid"></div>
+          <div class="seam-lines" id="seamLines"></div>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="play-controls" id="playControls">
+        <div class="play-group">
+          <button class="pad-btn" data-key="left">◀</button>
+          <button class="pad-btn" data-key="right">▶</button>
+          <button class="pad-btn" data-key="jump">Jump</button>
+          <button class="pad-btn" data-key="fire">Fire</button>
+        </div>
+        <div class="play-group">
+          <span id="playHud" style="font-family:ui-monospace,monospace;font-size:12px;">Unarmed · 0 KO</span>
+          <button id="resetPlayBtn" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="card frames-bar">
+        <div class="frames-actions">
+          <button id="prevFrameBtn" type="button">Prev Frame</button>
+          <button id="nextFrameBtn" type="button">Next Frame</button>
+          <button id="addFrameBtn" type="button">+ Add Frame</button>
+          <button id="insertFrameBtn" type="button">Insert After</button>
+          <button id="dupFrameBtn" type="button">Duplicate</button>
+          <button id="moveLeftBtn" type="button">Move Left</button>
+          <button id="moveRightBtn" type="button">Move Right</button>
+          <button id="delFrameBtn" type="button" class="danger">Delete</button>
+        </div>
+        <div class="frames-list" id="framesList"></div>
+      </div>
+    </section>
+
+    <aside class="right-col">
+      <div class="card">
+        <h2>Validation</h2>
+        <ul class="lint-list" id="lintList"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Import / Export</h2>
+        <textarea id="ioArea" spellcheck="false"></textarea>
+        <div class="io-buttons">
+          <button id="exportBtn" type="button" class="active">Export Current</button>
+          <button id="importBtn" type="button">Import From Box</button>
+          <button id="copyBtn" type="button">Copy</button>
+          <button id="downloadBtn" type="button">Download .js</button>
+        </div>
+        <div class="status" id="statusMsg"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const ROWS = 10;
+    const COLS = 20;
+    const TILE = 30;
+    const STORAGE_KEY = 'adventurer_level_editor_v4';
+
+    const TOOLS = [
+      { ch: '#', label: 'Ground', cls: 't-ground' },
+      { ch: '=', label: 'Ledge', cls: 't-ledge' },
+      { ch: 'E', label: 'Walker', cls: 't-walker' },
+      { ch: 'F', label: 'Flyer', cls: 't-flyer' },
+      { ch: 'B', label: 'Blaster', cls: 't-blaster' },
+      { ch: 'P', label: 'Start', cls: 't-start' },
+      { ch: 'G', label: 'Goal', cls: 't-goal' },
+      { ch: ' ', label: 'Erase', cls: 't-empty' }
+    ];
+
+    const SAMPLE_LEVEL = {
+      name: 'Temple Courtyard',
+      biome: 'ruins',
+      parts: [
+        ['                    ', '                    ', '                    ', '                    ', '                    ', '                    ', '       ====         ', '                    ', '  P         E       ', '####################'],
+        ['                    ', '                    ', '                    ', '                    ', '     B              ', '    ===             ', '                    ', '  ==        ==      ', '       E         E  ', '#########  #########'],
+        ['                    ', '                    ', '                    ', '                    ', '          ====      ', '      ====          ', '   ====             ', '    E               ', '  ###       E   ##  ', '########    ########'],
+        ['                    ', '                    ', '                    ', '    F       F       ', '                    ', '      ====          ', '  ===      ===      ', '               E    ', '  ##      E    ###  ', '#######   ##########'],
+        ['                    ', '                    ', '                    ', '       F            ', '   ====    ====     ', '                    ', '  ==        ==      ', '   E      F    E    ', '  ##          ###   ', '#####    ###########'],
+        ['                    ', '                    ', '                    ', '                    ', '                    ', '                    ', '   ===      ===     ', '                    ', '     E    E    E    ', '####################'],
+        ['                    ', '                    ', '                    ', '   F        F       ', '  ===      ===      ', '                    ', '      ====          ', '    E        E      ', '  ###   E    ###    ', '#########  #########'],
+        ['                    ', '                    ', '                    ', '                    ', '         ===        ', '      ===           ', '   ===              ', '  ####              ', '  ######       G    ', '#########  #########']
+      ]
+    };
+
+    function blankFrame() {
+      return Array.from({ length: ROWS }, () => ' '.repeat(COLS));
+    }
+
+    function normalizeFrame(rows) {
+      const out = [];
+      for (let r = 0; r < ROWS; r++) {
+        const line = String((rows && rows[r]) ?? '');
+        out.push(line.padEnd(COLS, ' ').slice(0, COLS));
+      }
+      return out;
+    }
+
+    function cloneState(s) {
+      return { name: s.name, biome: s.biome, parts: s.parts.map(frame => frame.slice()) };
+    }
+
+    let state = loadInitial();
+    let activeFrame = 0;
+    let activeTool = '#';
+    let isPainting = false;
+    let paintChar = '#';
+    let undoStack = [];
+    let showArc = false;
+    let pinnedArcOrigin = null; // { frame, c, r }
+    let hoverWorld = { x: 2, y: 8 };
+    let playMode = false;
+
+    function loadInitial() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.parts) && parsed.parts.length) {
+            return {
+              name: String(parsed.name || 'Untitled'),
+              biome: String(parsed.biome || 'ruins'),
+              parts: parsed.parts.map(normalizeFrame)
+            };
+          }
+        }
+      } catch (_) {}
+      return cloneState(SAMPLE_LEVEL);
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function pushUndo() {
+      undoStack.push(cloneState(state));
+      if (undoStack.length > 40) undoStack.shift();
+    }
+
+    function setStatus(msg) {
+      document.getElementById('statusMsg').textContent = msg;
+    }
+
+    function charToClass(ch) {
+      const found = TOOLS.find(t => t.ch === ch);
+      return found ? found.cls : 't-empty';
+    }
+
+    function buildPalette() {
+      const el = document.getElementById('palette');
+      el.innerHTML = '';
+      TOOLS.forEach((t, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tool-btn' + (activeTool === t.ch ? ' active' : '');
+        btn.innerHTML = `<span class="swatch ${t.cls}">${t.ch === ' ' ? '·' : t.ch}</span><span>${t.label}</span><span style="margin-left:auto;color:var(--muted)">${idx + 1}</span>`;
+        btn.onclick = () => { activeTool = t.ch; buildPalette(); };
+        el.appendChild(btn);
+      });
+    }
+
+    function buildWorldMap() {
+      const W = COLS * state.parts.length;
+      const rows = [];
+      for (let y = 0; y < ROWS; y++) {
+        rows.push(state.parts.map(frame => (frame[y] || '').padEnd(COLS, ' ').slice(0, COLS)).join(''));
+      }
+      return { W, rows };
+    }
+
+    const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+    function moveEntity(o, dt, world) {
+      const solid = (x, y) => x < 0 || x >= world.W || (y >= 0 && y < ROWS && '#='.includes(world.rows[y][x]));
+      let wall = false;
+      o.ground = false;
+      for (const [a, v, s] of [['x', 'vx', 'w'], ['y', 'vy', 'h']]) {
+        o[a] += o[v] * dt;
+        for (let y = Math.floor(o.y); y <= Math.floor(o.y + o.h - 0.001); y++) {
+          for (let x = Math.floor(o.x); x <= Math.floor(o.x + o.w - 0.001); x++) {
+            const c = a === 'x' ? x : y;
+            if (!solid(x, y) || !hit(o, { x, y, w: 1, h: 1 })) continue;
+            if (o[v] > 0) { o[a] = c - o[s]; if (a === 'y') o.ground = true; }
+            else if (o[v] < 0) { o[a] = c + 1; }
+            else continue;
+            if (a === 'x') wall = true; else o.vy = 0;
+          }
+        }
+      }
+      return { wall, solid };
+    }
+
+    const pKeys = { left: 0, right: 0, jump: 0, fire: 0 };
+    let sim = null;
+
+    function initSim(startFrameIdx = activeFrame) {
+      const world = buildWorldMap();
+      let p = null;
+      const foes = [];
+      let item = null;
+      let goal = null;
+
+      world.rows.forEach((row, y) => {
+        [...row].forEach((t, x) => {
+          if (t === 'P' && !p) p = { x, y, w: 0.7, h: 0.9, vx: 0, vy: 0, face: 1, gun: false, ground: false };
+          if (t === 'E') foes.push({ x, y: y + 0.2, w: 0.8, h: 0.8, vx: -1.6, vy: 0, ground: false, dead: false });
+          if (t === 'F') foes.push({ x, y, w: 0.8, h: 0.6, vx: -1.2, vy: 0, fly: y, home: x, dead: false });
+          if (t === 'B' && !item) item = { x: x + 0.1, y: y + 0.2, w: 0.8, h: 0.8 };
+          if (t === 'G' && !goal) goal = { x, y: y - 2, w: 0.8, h: 3 };
+        });
+      });
+
+      if (!p) p = { x: startFrameIdx * COLS + 2, y: 7, w: 0.7, h: 0.9, vx: 0, vy: 0, face: 1, gun: false, ground: false };
+
+      sim = {
+        world, p, foes, shots: [], item, goal,
+        coyote: 0, buffer: 0, cool: 0, kills: 0, time: 0,
+        status: 'play'
+      };
+      centerViewportOnWorldX(p.x, false);
+    }
+
+    function centerViewportOnWorldX(worldX, smooth = true) {
+      const vp = document.getElementById('scrollViewport');
+      const targetLeft = Math.max(0, Math.min(vp.scrollWidth - vp.clientWidth, worldX * TILE - vp.clientWidth * 0.35));
+      vp.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
+    }
+
+    function stepSim(dt) {
+      if (!sim || sim.status !== 'play') return;
+      const { world, p, foes } = sim;
+      sim.time += dt;
+
+      const dir = pKeys.right - pKeys.left;
+      p.vx += Math.max(-50 * dt, Math.min(50 * dt, dir * 6.5 - p.vx));
+      if (dir) p.face = dir;
+
+      sim.coyote = p.ground ? 0.1 : sim.coyote - dt;
+      sim.buffer -= dt;
+      if (sim.buffer > 0 && sim.coyote > 0) {
+        p.vy = -15.5;
+        sim.buffer = sim.coyote = 0;
+      }
+      p.vy = Math.min(18, p.vy + (p.vy < 0 && pKeys.jump ? 38 : 80) * dt);
+
+      const { solid } = moveEntity(p, dt, world);
+
+      if (sim.item && hit(p, sim.item)) { p.gun = true; sim.item = null; }
+      sim.cool -= dt;
+      if (p.gun && pKeys.fire && sim.cool <= 0) {
+        sim.cool = 0.3;
+        sim.shots.push({ x: p.x + p.w / 2 + p.face * 0.65 - 0.15, y: p.y + 0.05, w: 0.3, h: 0.2, v: p.face * 13, life: 0.6 });
+      }
+
+      for (const s of sim.shots) {
+        const prevX = s.x;
+        s.x += s.v * dt;
+        s.life -= dt;
+        if (solid(Math.floor(s.x), Math.floor(s.y))) s.life = 0;
+        const sweep = { x: Math.min(prevX, s.x), y: s.y - 0.25, w: Math.abs(s.x - prevX) + s.w, h: s.h + 0.5 };
+        for (const f of foes) {
+          if (s.life <= 0 || f.dead) continue;
+          const foeBox = f.fly !== undefined
+            ? { x: f.x, y: f.y - 0.2, w: f.w, h: f.h + 0.35 }
+            : { x: f.x, y: f.y - 0.25, w: f.w, h: f.h + 0.25 };
+          if (hit(sweep, foeBox)) { f.dead = true; s.life = 0; sim.kills++; }
+        }
+      }
+
+      for (const f of foes) {
+        if (f.dead || Math.abs(f.x - p.x) > 18) continue;
+        if (f.fly !== undefined) {
+          f.x += f.vx * dt;
+          if (Math.abs(f.x - f.home) > 2.5) f.vx = f.x > f.home ? -1.2 : 1.2;
+          f.y = f.fly + Math.sin(sim.time * 3 + f.home) * 0.6;
+        } else {
+          const ahead = Math.floor(f.vx > 0 ? f.x + f.w + 0.05 : f.x - 0.05);
+          if (f.ground && !solid(ahead, Math.floor(f.y + f.h + 0.1))) f.vx *= -1;
+          const v = f.vx;
+          f.vy += 40 * dt;
+          if (moveEntity(f, dt, world).wall) f.vx = -v;
+        }
+        const pBox = { x: p.x, y: p.y - 0.15, w: p.w, h: p.h + 0.15 };
+        if (hit(pBox, f)) {
+          if (p.vy > 0 && p.y + p.h - f.y < 0.55) {
+            f.dead = true; sim.kills++; p.vy = pKeys.jump ? -14 : -9;
+          } else if (p.gun) {
+            p.gun = false; f.dead = true;
+          } else {
+            sim.status = 'lost';
+          }
+        }
+      }
+
+      sim.shots = sim.shots.filter(s => s.life > 0);
+      if (p.y > 11) sim.status = 'lost';
+
+      if (sim.goal) {
+        const flagPlane = sim.goal.x + 0.36;
+        const inFlagBand = p.y + p.h >= sim.goal.y - 1.5 && p.y <= sim.goal.y + sim.goal.h + 1;
+        if (inFlagBand && p.x + p.w >= flagPlane) sim.status = 'won';
+      }
+
+      const curFrame = Math.max(0, Math.min(state.parts.length - 1, Math.floor((p.x + p.w / 2) / COLS)));
+      if (curFrame !== activeFrame) {
+        activeFrame = curFrame;
+        renderFramesList();
+        document.getElementById('frameIndicator').textContent = `Focus: Frame ${activeFrame} / ${state.parts.length - 1}`;
+      }
+
+      centerViewportOnWorldX(p.x, false);
+      document.getElementById('playHud').textContent =
+        `${p.gun ? 'Armed' : 'Unarmed'} · ${sim.kills} KO · ${sim.time.toFixed(1)}s` +
+        (sim.status === 'won' ? ' · GOAL!' : sim.status === 'lost' ? ' · HIT (R)' : '');
+    }
+
+    function getArcOrigin() {
+      if (pinnedArcOrigin && pinnedArcOrigin.frame === activeFrame) {
+        return { x: activeFrame * COLS + pinnedArcOrigin.c, y: pinnedArcOrigin.r, source: 'pinned' };
+      }
+      const frame = state.parts[activeFrame] || blankFrame();
+      for (let r = 0; r < ROWS; r++) {
+        const c = frame[r].indexOf('P');
+        if (c !== -1) return { x: activeFrame * COLS + c, y: r, source: 'P' };
+      }
+      return { x: hoverWorld.x, y: hoverWorld.y, source: 'hover' };
+    }
+
+    function drawOverlay() {
+      const world = buildWorldMap();
+      const cv = document.getElementById('overlayCanvas');
+      cv.width = world.W * TILE;
+      cv.height = ROWS * TILE;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+
+      const arcInfo = document.getElementById('arcInfo');
+      if (!showArc || playMode) {
+        arcInfo.textContent = playMode ? 'Arc: playtest' : 'Arc: off';
+      }
+
+      if (showArc && !playMode) {
+        const origin = getArcOrigin();
+        arcInfo.textContent = `Arc: ${origin.source} (${origin.x % COLS},${origin.y} @ F${Math.floor(origin.x / COLS)})`;
+
+        const ox = (origin.x + 0.35) * TILE;
+        const oy = (origin.y + 0.9) * TILE;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (const dir of [-1, 1]) {
+          const probe = { x: origin.x, y: origin.y, w: 0.7, h: 0.9, vx: dir * 6.5, vy: -15.5, ground: false };
+          const pts = [{ x: (probe.x + 0.35) * TILE, y: (probe.y + 0.9) * TILE }];
+          let landed = null;
+
+          for (let i = 0; i < 180; i++) {
+            const dt = 1 / 120;
+            probe.vy = Math.min(18, probe.vy + (probe.vy < 0 ? 38 : 80) * dt);
+            const res = moveEntity(probe, dt, world);
+            pts.push({ x: (probe.x + 0.35) * TILE, y: (probe.y + 0.9) * TILE });
+            if (probe.ground || res.wall || probe.y > ROWS + 1) {
+              landed = pts[pts.length - 1];
+              break;
+            }
+          }
+
+          ctx.beginPath();
+          pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+          ctx.strokeStyle = dir > 0 ? '#38bdf8' : '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (landed) {
+            ctx.fillStyle = dir > 0 ? '#38bdf8' : '#facc15';
+            ctx.beginPath();
+            ctx.arc(landed.x, landed.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      if (playMode && sim) {
+        const { p, foes, shots, item, goal } = sim;
+        if (item) {
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(item.x * TILE, item.y * TILE, item.w * TILE, item.h * TILE);
+        }
+        if (goal) {
+          ctx.fillStyle = 'rgba(34,197,94,0.35)';
+          ctx.fillRect(goal.x * TILE, goal.y * TILE, goal.w * TILE, goal.h * TILE);
+        }
+        for (const f of foes) {
+          if (f.dead) continue;
+          ctx.fillStyle = f.fly !== undefined ? '#a855f7' : '#ef4444';
+          ctx.fillRect(f.x * TILE, f.y * TILE, f.w * TILE, f.h * TILE);
+        }
+        ctx.fillStyle = '#fde047';
+        for (const s of shots) ctx.fillRect(s.x * TILE, s.y * TILE, s.w * TILE, s.h * TILE);
+        ctx.fillStyle = p.gun ? '#38bdf8' : '#60a5fa';
+        ctx.fillRect(p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x * TILE, p.y * TILE, p.w * TILE, p.h * TILE);
+
+        if (sim.status !== 'play') {
+          const vp = document.getElementById('scrollViewport');
+          const cx = vp.scrollLeft + vp.clientWidth / 2;
+          const cy = cv.height / 2;
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(vp.scrollLeft, 0, vp.clientWidth, cv.height);
+          ctx.fillStyle = '#fff';
+          ctx.font = '700 22px system-ui';
+          ctx.textAlign = 'center';
+          ctx.fillText(sim.status === 'won' ? 'Goal Reached!' : 'Hit / Fallen', cx, cy - 6);
+          ctx.font = '500 13px system-ui';
+          ctx.fillText('Press R or Reset to retry', cx, cy + 18);
+        }
+      }
+    }
+
+    function renderSeams() {
+      const seamEl = document.getElementById('seamLines');
+      seamEl.innerHTML = '';
+      for (let fi = 0; fi < state.parts.length; fi++) {
+        const xPx = fi * COLS * TILE;
+        const line = document.createElement('div');
+        line.className = 'seam-line';
+        line.style.left = `${xPx}px`;
+        const tag = document.createElement('div');
+        tag.className = 'seam-tag';
+        tag.textContent = `F${fi}`;
+        line.appendChild(tag);
+        seamEl.appendChild(line);
+      }
+    }
+
+    function paintCell(fi, r, c, ch) {
+      if (playMode) return;
+      const frame = state.parts[fi];
+      if (!frame || frame[r][c] === ch) return;
+      const chars = frame[r].split('');
+      chars[c] = ch;
+      frame[r] = chars.join('');
+      renderGrid();
+      renderFramesList();
+      renderLint();
+      saveLocal();
+    }
+
+    function renderGrid() {
+      const world = buildWorldMap();
+      const stage = document.getElementById('worldStage');
+      const grid = document.getElementById('worldGrid');
+      const showChars = document.getElementById('showChars').value === 'chars';
+
+      stage.style.width = `${world.W * TILE}px`;
+      grid.style.width = `${world.W * TILE}px`;
+      grid.innerHTML = '';
+
+      // Column-major order so grid-auto-flow: column matches world X
+      for (let x = 0; x < world.W; x++) {
+        const fi = Math.floor(x / COLS);
+        const c = x % COLS;
+        for (let y = 0; y < ROWS; y++) {
+          const ch = world.rows[y][x];
+          const cell = document.createElement('div');
+          cell.className = 'cell ' + charToClass(ch) + (fi === activeFrame ? ' active-frame-tint' : '');
+          cell.textContent = showChars && ch !== ' ' ? ch : '';
+
+          cell.addEventListener('mouseenter', () => {
+            hoverWorld = { x, y };
+            document.getElementById('cursorCoord').textContent = `F${fi} (${c}, ${y}) · wx:${x}`;
+            if (isPainting && !playMode) paintCell(fi, y, c, paintChar);
+            else if (showArc && !playMode) drawOverlay();
+          });
+
+          cell.addEventListener('mousedown', (e) => {
+            if (playMode) return;
+            e.preventDefault();
+            pushUndo();
+            isPainting = true;
+            paintChar = e.button === 2 ? ' ' : activeTool;
+            paintCell(fi, y, c, paintChar);
+          });
+
+          grid.appendChild(cell);
+        }
+      }
+
+      renderSeams();
+      document.getElementById('frameIndicator').textContent =
+        `Focus: Frame ${activeFrame} / ${state.parts.length - 1} (${world.W}×${ROWS})`;
+      drawOverlay();
+    }
+
+    function drawThumbCanvas(canvas, frame) {
+      const scale = 5;
+      canvas.width = COLS * scale;
+      canvas.height = ROWS * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#07090c';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const colorMap = {
+        '#': '#4b5563', '=': '#eab308', 'E': '#ef4444',
+        'F': '#a855f7', 'B': '#f97316', 'P': '#3b82f6', 'G': '#22c55e'
+      };
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = frame[r][c];
+          if (colorMap[ch]) { ctx.fillStyle = colorMap[ch]; ctx.fillRect(c * scale, r * scale, scale, scale); }
+        }
+      }
+    }
+
+    function renderFramesList() {
+      const list = document.getElementById('framesList');
+      list.innerHTML = '';
+      state.parts.forEach((frame, idx) => {
+        const card = document.createElement('div');
+        card.className = 'frame-thumb' + (idx === activeFrame ? ' active' : '');
+        const canvas = document.createElement('canvas');
+        drawThumbCanvas(canvas, frame);
+        const label = document.createElement('div');
+        label.className = 'label';
+        let ent = 0;
+        for (const row of frame) for (const ch of row) if ('EFBPG'.includes(ch)) ent++;
+        label.innerHTML = `<span>#${idx}</span><span>${ent} ent</span>`;
+        card.appendChild(canvas);
+        card.appendChild(label);
+        card.onclick = () => focusFrame(idx, true);
+        list.appendChild(card);
+      });
+    }
+
+    function renderLint() {
+      const ul = document.getElementById('lintList');
+      const items = [];
+      let starts = 0, goals = 0, walkers = 0, flyers = 0, blasters = 0, badRows = 0;
+
+      state.parts.forEach((frame, fi) => {
+        if (frame.length !== ROWS) items.push({ cls: 'lint-err', text: `Frame ${fi}: ${frame.length} rows` });
+        frame.forEach((row) => {
+          if (row.length !== COLS) badRows++;
+          for (const ch of row) {
+            if (ch === 'P') starts++;
+            if (ch === 'G') goals++;
+            if (ch === 'E') walkers++;
+            if (ch === 'F') flyers++;
+            if (ch === 'B') blasters++;
+          }
+        });
+      });
+
+      if (badRows > 0) items.push({ cls: 'lint-err', text: `${badRows} row(s) not ${COLS} chars wide` });
+      if (starts === 0) items.push({ cls: 'lint-warn', text: 'Missing start (P)' });
+      if (starts > 1) items.push({ cls: 'lint-warn', text: `Multiple starts (P): ${starts}` });
+      if (goals === 0) items.push({ cls: 'lint-warn', text: 'Missing goal (G)' });
+      if (goals > 1) items.push({ cls: 'lint-warn', text: `Multiple goals (G): ${goals}` });
+      items.push({ cls: 'lint-ok', text: `${state.parts.length} frames · E:${walkers} F:${flyers} B:${blasters}` });
+
+      ul.innerHTML = items.map(i => `<li class="${i.cls}">${i.text}</li>`).join('');
+    }
+
+    function escapeJsStr(s) {
+      return `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+    }
+
+    function exportLevelJs() {
+      const lines = [
+        `name: ${escapeJsStr(state.name)},`,
+        `biome: ${escapeJsStr(state.biome)},`,
+        `parts: [`
+      ];
+      state.parts.forEach((frame, fi) => {
+        const rowLiterals = frame.map(r => escapeJsStr(r)).join(', ');
+        const comma = fi < state.parts.length - 1 ? ',' : '';
+        lines.push(`  [${rowLiterals}]${comma}`);
+      });
+      lines.push(`]`);
+      return lines.join('\n');
+    }
+
+    function parseLevelJs(raw) {
+      const nameMatch = raw.match(/name\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1/);
+      const biomeMatch = raw.match(/biome\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1/);
+      const partsMatch = raw.match(/parts\s*:\s*(\[[\s\S]*\])\s*,?\s*\}?\s*$/);
+      if (!partsMatch) throw new Error('Could not find parts: [ ... ]');
+
+      const arr = Function(`"use strict"; return (${partsMatch[1]});`)();
+      if (!Array.isArray(arr) || !arr.length) throw new Error('parts must be a non-empty array.');
+
+      return {
+        name: nameMatch ? nameMatch[2] : state.name,
+        biome: biomeMatch ? biomeMatch[2] : state.biome,
+        parts: arr.map(normalizeFrame)
+      };
+    }
+
+    function focusFrame(idx, scroll = true) {
+      activeFrame = Math.max(0, Math.min(state.parts.length - 1, idx));
+      const pinBtn = document.getElementById('pinArcBtn');
+      const isPinnedHere = pinnedArcOrigin && pinnedArcOrigin.frame === activeFrame;
+      pinBtn.classList.toggle('active', Boolean(isPinnedHere));
+      pinBtn.textContent = isPinnedHere ? `Pinned (${pinnedArcOrigin.c},${pinnedArcOrigin.r})` : 'Pin Origin';
+      renderAll();
+      if (scroll) {
+        const vp = document.getElementById('scrollViewport');
+        const target = Math.max(0, activeFrame * COLS * TILE - 40);
+        vp.scrollTo({ left: target, behavior: 'smooth' });
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('levelName').value = state.name;
+      document.getElementById('levelBiome').value = state.biome;
+      buildPalette();
+      renderGrid();
+      renderFramesList();
+      renderLint();
+    }
+
+    window.addEventListener('mouseup', () => { isPainting = false; });
+    document.getElementById('worldGrid').addEventListener('contextmenu', e => e.preventDefault());
+
+    document.getElementById('levelName').addEventListener('input', e => { state.name = e.target.value; saveLocal(); });
+    document.getElementById('levelBiome').addEventListener('input', e => { state.biome = e.target.value; saveLocal(); });
+    document.getElementById('showChars').addEventListener('change', renderGrid);
+
+    document.getElementById('arcBtn').onclick = () => {
+      showArc = !showArc;
+      const btn = document.getElementById('arcBtn');
+      btn.textContent = `Jump Arc: ${showArc ? 'On' : 'Off'}`;
+      btn.classList.toggle('active', showArc);
+      drawOverlay();
+      setStatus(showArc ? 'Jump Arc enabled (continuous across seams).' : 'Jump Arc disabled.');
+    };
+
+    document.getElementById('pinArcBtn').onclick = () => {
+      const btn = document.getElementById('pinArcBtn');
+      const fi = Math.floor(hoverWorld.x / COLS);
+      const c = hoverWorld.x % COLS;
+      const r = hoverWorld.y;
+      if (pinnedArcOrigin && pinnedArcOrigin.frame === fi && pinnedArcOrigin.c === c && pinnedArcOrigin.r === r) {
+        pinnedArcOrigin = null;
+        btn.classList.remove('active');
+        btn.textContent = 'Pin Origin';
+        setStatus('Cleared pinned arc origin.');
+      } else {
+        pinnedArcOrigin = { frame: fi, c, r };
+        btn.classList.add('active');
+        btn.textContent = `Pinned (${c},${r})`;
+        showArc = true;
+        const arcBtn = document.getElementById('arcBtn');
+        arcBtn.textContent = 'Jump Arc: On';
+        arcBtn.classList.add('active');
+        setStatus(`Pinned arc origin at F${fi} (${c}, ${r}).`);
+      }
+      drawOverlay();
+    };
+
+    document.getElementById('playBtn').onclick = () => {
+      playMode = !playMode;
+      const btn = document.getElementById('playBtn');
+      btn.classList.toggle('play-active', playMode);
+      btn.textContent = playMode ? 'Exit Playtest' : 'Playtest';
+      document.getElementById('playControls').classList.toggle('active', playMode);
+      if (playMode) initSim(activeFrame);
+      else sim = null;
+      drawOverlay();
+    };
+
+    document.getElementById('resetPlayBtn').onclick = () => initSim(activeFrame);
+
+    for (const b of document.querySelectorAll('.pad-btn')) {
+      const k = b.dataset.key;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (k === 'jump' && !pKeys.jump && sim) sim.buffer = 0.12;
+        pKeys[k] = 1;
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+        b.addEventListener(ev, () => { pKeys[k] = 0; });
+      }
+    }
+
+    document.getElementById('undoBtn').onclick = () => {
+      const prev = undoStack.pop();
+      if (!prev) return setStatus('Nothing to undo.');
+      state = prev;
+      focusFrame(Math.min(activeFrame, state.parts.length - 1), false);
+      saveLocal();
+      setStatus('Undid last change.');
+    };
+
+    document.getElementById('clearDraftBtn').onclick = () => {
+      pushUndo();
+      state = cloneState(SAMPLE_LEVEL);
+      pinnedArcOrigin = null;
+      focusFrame(0, true);
+      saveLocal();
+      setStatus('Reset to Temple Courtyard sample.');
+    };
+
+    document.getElementById('prevFrameBtn').onclick = () => focusFrame(activeFrame - 1, true);
+    document.getElementById('nextFrameBtn').onclick = () => focusFrame(activeFrame + 1, true);
+    document.getElementById('addFrameBtn').onclick = () => { pushUndo(); state.parts.push(blankFrame()); focusFrame(state.parts.length - 1, true); saveLocal(); };
+    document.getElementById('insertFrameBtn').onclick = () => { pushUndo(); state.parts.splice(activeFrame + 1, 0, blankFrame()); focusFrame(activeFrame + 1, true); saveLocal(); };
+    document.getElementById('dupFrameBtn').onclick = () => { pushUndo(); state.parts.splice(activeFrame + 1, 0, state.parts[activeFrame].slice()); focusFrame(activeFrame + 1, true); saveLocal(); };
+    document.getElementById('moveLeftBtn').onclick = () => {
+      if (activeFrame <= 0) return;
+      pushUndo();
+      [state.parts[activeFrame - 1], state.parts[activeFrame]] = [state.parts[activeFrame], state.parts[activeFrame - 1]];
+      focusFrame(activeFrame - 1, true);
+      saveLocal();
+    };
+    document.getElementById('moveRightBtn').onclick = () => {
+      if (activeFrame >= state.parts.length - 1) return;
+      pushUndo();
+      [state.parts[activeFrame + 1], state.parts[activeFrame]] = [state.parts[activeFrame], state.parts[activeFrame + 1]];
+      focusFrame(activeFrame + 1, true);
+      saveLocal();
+    };
+    document.getElementById('delFrameBtn').onclick = () => {
+      if (state.parts.length <= 1) return setStatus('Keep at least 1 frame.');
+      pushUndo();
+      state.parts.splice(activeFrame, 1);
+      focusFrame(Math.min(activeFrame, state.parts.length - 1), true);
+      saveLocal();
+    };
+
+    document.getElementById('exportBtn').onclick = () => {
+      document.getElementById('ioArea').value = exportLevelJs();
+      setStatus('Exported current level.');
+    };
+    document.getElementById('importBtn').onclick = () => {
+      try {
+        state = parseLevelJs(document.getElementById('ioArea').value);
+        pinnedArcOrigin = null;
+        if (playMode) initSim(0);
+        focusFrame(0, true);
+        saveLocal();
+        setStatus(`Imported "${state.name}" (${state.parts.length} frames).`);
+      } catch (err) {
+        setStatus(`Import error: ${err.message}`);
+      }
+    };
+    document.getElementById('copyBtn').onclick = async () => {
+      const text = exportLevelJs();
+      document.getElementById('ioArea').value = text;
+      try { await navigator.clipboard.writeText(text); setStatus('Copied to clipboard.'); }
+      catch (_) { setStatus('Exported to box (clipboard blocked locally).'); }
+    };
+    document.getElementById('downloadBtn').onclick = () => {
+      const text = exportLevelJs();
+      const blob = new Blob([text], { type: 'text/javascript;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'level'}.js`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus('Downloaded .js level file.');
+    };
+
+    const kmap = {
+      ArrowLeft: 'left', KeyA: 'left',
+      ArrowRight: 'right', KeyD: 'right',
+      Space: 'jump', ArrowUp: 'jump', KeyW: 'jump',
+      KeyJ: 'fire', KeyK: 'fire', KeyF: 'fire'
+    };
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (playMode) {
+        if (e.code === 'KeyR') { initSim(activeFrame); return; }
+        const k = kmap[e.code];
+        if (k) {
+          e.preventDefault();
+          if (k === 'jump' && !pKeys.jump && sim) sim.buffer = 0.12;
+          pKeys[k] = 1;
+          return;
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        document.getElementById('undoBtn').click();
+        return;
+      }
+      const num = Number(e.key);
+      if (num >= 1 && num <= TOOLS.length) { activeTool = TOOLS[num - 1].ch; buildPalette(); }
+      else if (e.key === '[') focusFrame(activeFrame - 1, true);
+      else if (e.key === ']') focusFrame(activeFrame + 1, true);
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = kmap[e.code];
+      if (k) pKeys[k] = 0;
+    });
+
+    let last = performance.now(), acc = 0;
+    function loop(now) {
+      acc += Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (playMode && sim) {
+        while (acc >= 1 / 120) { stepSim(1 / 120); acc -= 1 / 120; }
+        drawOverlay();
+      } else {
+        acc = 0;
+      }
+      requestAnimationFrame(loop);
+    }
+
+    renderAll();
+    document.getElementById('ioArea').value = exportLevelJs();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
