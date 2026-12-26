@@ -6,7 +6,7 @@ self.SPRITE_MANIFEST = {
     ickis: { plain: "sprites/p/ickis.png", armed: "sprites/p/ickis_armed.png", frames: 9 }
   },
   b: [
-  	{ src: "sprites/b/reload.png", frames: 10, fps: 15 }
+  	{ src: "sprites/b/reload.png", frames: 10, fps: 20 }
   ],
   e: [
     { src: "sprites/e/bones.png", frames: 6, fps: 8 },

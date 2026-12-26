@@ -81,6 +81,12 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 .seg button[aria-pressed="true"]{background:#f2f2ee;color:#1d2229;border-color:#f2f2ee}
 #start-level{padding:9px 10px;border-radius:12px;background:#ffffff24;color:inherit;border:2px solid #ffffff66;font:inherit}
 #start-level option{background:#232830;color:#f2f2ee}
+.level-row{display:flex;gap:8px;align-items:stretch}
+.level-row #start-level{flex:1;min-width:0}
+.stepper{display:inline-flex;align-items:center;gap:6px;padding:0 6px;border-radius:12px;background:#ffffff1c;border:2px solid #ffffff66}
+.stepper button{width:34px;height:34px;padding:0;border-radius:9px;font-size:18px;line-height:1;cursor:pointer}
+.stepper button:disabled{opacity:.4;cursor:not-allowed}
+.stepper span{min-width:2.4em;text-align:center;font-variant-numeric:tabular-nums;font-size:14px}
 #start-run{padding:11px 14px;border-radius:12px;font-size:16px;background:#2e9e5b;border-color:#7ce0a3;color:#fff;cursor:pointer}
 .summary-box{background:#00000044;border:1px solid #ffffff30;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
 .summary-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -128,10 +134,17 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
         <button type="button" id="pick-her" aria-pressed="false">Her</button>
       </div>
     </div>
-    <label class="field" for="start-level">
-      <span>Starting Level</span>
-      <select id="start-level"></select>
-    </label>
+    <div class="field">
+      <label for="start-level">Starting Level</label>
+      <div class="level-row">
+        <select id="start-level"></select>
+        <div class="stepper" role="group" aria-label="Session length">
+          <button type="button" id="len-dec" aria-label="Fewer levels">−</button>
+          <span id="len-val" title="Levels in session">1</span>
+          <button type="button" id="len-inc" aria-label="More levels">+</button>
+        </div>
+      </div>
+    </div>
     <div id="summary" class="summary-box" hidden></div>
     <button type="button" id="start-run">Start Run</button>
     <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
@@ -159,24 +172,17 @@ const assetCache={};
 let levelIdx=0,level=self.LEVELS[0],parts=level.parts,biomeAssets,W=20*parts.length;
 const map=[];
 const solid=(x,y)=>x<0||x>=W||(y>=0&&y<10&&"#=".includes(map[y][x]));
+const keys={left:0,right:0,jump:0,fire:0};
+let p, foes, shots, items, goal, state, coyote, buffer, cool, kills, pickedUpGun, totalFoes, time;
+let gunTier = 0; // 0 = unarmed, 1 = single shot, 2 = 3-shot spread
+
 function reset(){
   foes=[];shots=[];items=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;coyote=buffer=cool=0;state="play";
   map.forEach((r,y)=>[...r].forEach((t,x)=>{
-    if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:false,ground:false};
+    if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:gunTier>0,ground:false};
     if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,spriteIdx:(x*7+y*13)%SPRITES.e.length});totalFoes++}
     if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,spriteIdx:(x*5+y*11)%SPRITES.f.length});totalFoes++}
     if(t=="B")items.push({x:x+.1,y:y+.2,w:.8,h:.8,active:true,respawn:0,spriteIdx:(x*3+y*7)%SPRITES.b.length});
-    if(t=="G")goal={x,y:y-2,w:.8,h:3};
-  }));
-}
-const keys={left:0,right:0,jump:0,fire:0};
-function reset(){
-  foes=[];shots=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;coyote=buffer=cool=0;state="play";item=null;
-  map.forEach((r,y)=>[...r].forEach((t,x)=>{
-    if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:false,ground:false};
-    if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,spriteIdx:(x*7+y*13)%SPRITES.e.length});totalFoes++}
-    if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,spriteIdx:(x*5+y*11)%SPRITES.f.length});totalFoes++}
-    if(t=="B")item={x:x+.1,y:y+.2,w:.8,h:.8,spriteIdx:(x*3+y*7)%SPRITES.b.length};
     if(t=="G")goal={x,y:y-2,w:.8,h:3};
   }));
 }
@@ -220,7 +226,7 @@ function update(dt){
   if(buffer>0&&coyote>0){p.vy=-15.5;buffer=coyote=0}
   p.vy=Math.min(18,p.vy+(p.vy<0&&keys.jump?38:80)*dt);
   move(p,dt);
-  for(const it of items){
+for(const it of items){
     if(!it.active){
       if(it.respawn>0){
         it.respawn-=dt;
@@ -229,6 +235,7 @@ function update(dt){
       continue;
     }
     if(hit(p,it)){
+      gunTier=Math.min(2,gunTier+1);
       p.gun=true;
       pickedUpGun=true;
       it.active=false;
@@ -236,10 +243,25 @@ function update(dt){
     }
   }
   cool-=dt;
-  if(p.gun&&keys.fire&&cool<=0){cool=.3;shots.push({x:p.x+p.w/2+p.face*.65-.15,y:p.y+.05,w:.3,h:.2,v:p.face*13,life:.6})}
+  if(p.gun&&keys.fire&&cool<=0){
+    cool=.3;
+    const speed=13;
+    const angles=gunTier>=2?[-0.12,0,0.12]:[0]; // ~±6.9°
+    for(const ang of angles){
+      shots.push({
+        x:p.x+p.w/2+p.face*.65-.15,
+        y:p.y+.05,
+        w:.3,
+        h:.2,
+        vx:Math.cos(ang)*speed*p.face,
+        vy:Math.sin(ang)*speed,
+        life:.6
+      });
+    }
+  }
   for(const s of shots){
     const prevX=s.x;
-    s.x+=s.v*dt;s.life-=dt;
+    s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
     if(solid(Math.floor(s.x),Math.floor(s.y)))s.life=0;
     const sweep={
       x:Math.min(prevX,s.x),
@@ -268,12 +290,12 @@ function update(dt){
     const pBox={x:p.x,y:p.y-.15,w:p.w,h:p.h+.15};
     if(hit(pBox,f)){
       if(p.vy>0&&p.y+p.h-f.y<.55){f.dead=true;kills++;p.vy=keys.jump?-14:-9}
-      else if(p.gun){p.gun=false;f.dead=true}
-      else state="lost";
+      else if(p.gun){gunTier=Math.max(0,gunTier-1);p.gun=gunTier>0;f.dead=true}
+      else{gunTier=0;state="lost"}
     }
   }
   shots=shots.filter(s=>s.life>0);
-  if(p.y>11)state="lost";
+  if(p.y>11){gunTier=0;state="lost"}
   const flagPlane=goal.x+.36;
   const inFlagBand=p.y+p.h>=goal.y-1.5&&p.y<=goal.y+goal.h+1;
   if(inFlagBand&&p.x+p.w>=flagPlane){
@@ -303,10 +325,23 @@ self.LEVELS.forEach((lv,i)=>{
   opt.textContent=`${i+1}. ${lv.name}`;
   startSel.appendChild(opt);
 });
+const maxLevels=()=>Math.max(1,self.LEVELS.length);
+let sessionLen=maxLevels();
+function syncSessionLenUI(){
+  const max=maxLevels();
+  sessionLen=Math.max(1,Math.min(max,sessionLen));
+  $("len-val").textContent=String(sessionLen);
+  $("len-dec").disabled=sessionLen<=1;
+  $("len-inc").disabled=sessionLen>=max;
+}
+$("len-dec").onclick=()=>{sessionLen--;syncSessionLenUI()};
+$("len-inc").onclick=()=>{sessionLen++;syncSessionLenUI()};
+syncSessionLenUI();
 function openMenu(summaryRows=null){
   paused=false;
   syncPauseUI();
   inMenu=true;
+  gunTier=0;
   keys.left=keys.right=keys.jump=keys.fire=0;
   if(character==="trogdor")character="him";
   if(character==="ickis")character="her";
@@ -315,6 +350,7 @@ function openMenu(summaryRows=null){
     levelIdx=runStartIdx;
   }
   startSel.value=String(levelIdx);
+  syncSessionLenUI();
   syncCharacterUI();
   if(summaryRows&&summaryRows.length){
     const total=summaryRows.reduce((s,r)=>s+r.time,0);
@@ -343,9 +379,11 @@ function startRun(startIdx){
   const n=self.LEVELS.length;
   const start=((startIdx%n)+n)%n;
   runStartIdx=start;
-  runOrder=Array.from({length:n},(_,i)=>(start+i)%n);
+  const count=Math.max(1,Math.min(n,sessionLen));
+  runOrder=Array.from({length:count},(_,i)=>(start+i)%n);
   runPos=0;
   runTimes=[];
+  gunTier=0;
   paused=false;
   inMenu=false;
   syncPauseUI();
@@ -558,7 +596,7 @@ for(const it of items){
   }
   for(const s of shots){
   const x=(s.x-cam)*t, y=oy+s.y*t, w=s.w*t, h=s.h*t;
-  const dir=s.v>=0?1:-1;
+  const dir=s.vx>=0?1:-1;
   g.save();
   g.fillStyle="#ffd84a";
   g.beginPath();
@@ -607,7 +645,7 @@ for(const it of items){
       g.fillText(label,cw/2,ch/2+48);
     }
   }
-  $("info").textContent=(p.gun?"Armed":"Unarmed")+", "+kills+" down";
+  $("info").textContent=(gunTier>=2?"Armed (3x)":p.gun?"Armed":"Unarmed")+", "+kills+" down";
 }
 for(const id of ["left","right","jump","fire"]){
   const b=$(id);
