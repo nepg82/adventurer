@@ -176,13 +176,19 @@ const keys={left:0,right:0,jump:0,fire:0};
 let p, foes, shots, items, goal, state, coyote, buffer, cool, kills, pickedUpGun, totalFoes, time;
 let gunTier = 0; // 0 = unarmed, 1 = single shot, 2 = 3-shot spread
 
+let pools={b:[],e:[],f:[]}; // sprites allowed in the current level's biome
+const pick=(list,n)=>list[n%list.length];
+function poolFor(list,biome){
+  const ok=list.filter(s=>!s.biomes.length||s.biomes.includes(biome));
+  return ok.length?ok:list; // nothing allowed here: use everything
+}
 function reset(){
   foes=[];shots=[];items=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;coyote=buffer=cool=0;state="play";
   map.forEach((r,y)=>[...r].forEach((t,x)=>{
     if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:gunTier>0,ground:false};
-    if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,spriteIdx:(x*7+y*13)%SPRITES.e.length});totalFoes++}
-    if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,spriteIdx:(x*5+y*11)%SPRITES.f.length});totalFoes++}
-    if(t=="B")items.push({x:x+.1,y:y+.2,w:.8,h:.8,active:true,respawn:0,spriteIdx:(x*3+y*7)%SPRITES.b.length});
+    if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,sprite:pick(pools.e,x*7+y*13)});totalFoes++}
+    if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,sprite:pick(pools.f,x*5+y*11)});totalFoes++}
+    if(t=="B")items.push({x:x+.1,y:y+.2,w:.8,h:.8,active:true,respawn:0,sprite:pick(pools.b,x*3+y*7)});
     if(t=="G")goal={x,y:y-2,w:.8,h:3};
   }));
 }
@@ -316,6 +322,7 @@ function loadLevel(idx){
   W=20*parts.length;
   for(let y=0;y<10;y++)map[y]=parts.map(p=>(p[y]||"").padEnd(20).slice(0,20)).join("");
   biomeAssets=assetCache[level.biome]||(assetCache[level.biome]=self.createBiomeAssets(g,level.biome));
+  for(const k of ["b","e","f"])pools[k]=poolFor(SPRITES[k],level.biome);
   reset();
 }
 const startSel=$("start-level");
@@ -449,17 +456,24 @@ herBtn.addEventListener("click",e=>{
 const loadImg=src=>{const i=new Image();i.src=src;return i};
 const ready=i=>i.complete&&i.naturalWidth>0;
 const manifest=self.SPRITE_MANIFEST||{p:{him:{plain:"sprites/p/him.png",armed:"sprites/p/him_armed.png",frames:9},her:{plain:"sprites/p/her.png",armed:"sprites/p/her_armed.png",frames:9}},b:[],e:[],f:[]};
+// accepts 'snow, ruins' or ['snow','ruins']
+function prepSprite(s){
+  const biomes=String(s.biomes||"").toLowerCase().split(",").map(b=>b.trim()).filter(Boolean);
+  for(const b of biomes)if(!self.BIOMES[b])console.warn(`Unknown biome "${b}" on ${s.src}`);
+  return {...s,biomes,scale:s.scale||1,img:loadImg(s.src)};
+}
 const SPRITES={
   p:Object.fromEntries(
     Object.entries(manifest.p).map(([k,v])=>[k,{
       plain:loadImg(v.plain),
       armed:loadImg(v.armed),
-      frames:v.frames||9
+      frames:v.frames||9,
+      scale:v.scale||1
     }])
   ),
-  b:manifest.b.map(s=>({...s,img:loadImg(s.src)})),
-  e:manifest.e.map(s=>({...s,img:loadImg(s.src)})),
-  f:manifest.f.map(s=>({...s,img:loadImg(s.src)}))
+  b:manifest.b.map(prepSprite),
+  e:manifest.e.map(prepSprite),
+  f:manifest.f.map(prepSprite)
 };
 const ALL_SPRITE_SRCS=[
   ...Object.values(manifest.p).flatMap(c=>[c.plain,c.armed]),
@@ -470,12 +484,13 @@ function drawStrip(entry,frame,cx,bottomY,size,face=1,bobY=0){
   if(!ready(img))return false;
   const fw=img.naturalWidth/entry.frames,fh=img.naturalHeight;
   const idx=((frame%entry.frames)+entry.frames)%entry.frames;
+  const d=size*(entry.scale||1);
   g.save();
-  g.translate(cx,bottomY+bobY-size);
+  g.translate(cx,bottomY+bobY-d);
   g.scale(face,1);
   g.imageSmoothingEnabled=true;
   g.imageSmoothingQuality="high";
-  g.drawImage(img,idx*fw,0,fw,fh,-size/2,0,size,size);
+  g.drawImage(img,idx*fw,0,fw,fh,-d/2,0,d,d);
   g.restore();
   return true;
 }
@@ -490,7 +505,7 @@ function hero(cam,t,oy){
     const frame=frames<=4
       ?(air?1:Math.abs(p.vx)>.5?Math.floor(p.x*2.4)%frames:0)
       :(air?(p.vy<0?7:8):Math.abs(p.vx)>.5?Math.floor(p.x*1.9)%6:6);
-    drawStrip({img,frames},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
+    drawStrip({img,frames,scale:sheet.scale},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
     return;
   }
   const s=t/16,left=(p.x+p.w/2-cam)*t-8*s,top=oy+(p.y+p.h)*t-24*s;
@@ -577,20 +592,22 @@ g.setTransform(d,0,0,d,0,0);
 }
 for(const it of items){
     if(!it.active)continue;
-    const s=SPRITES.b[it.spriteIdx||0];
-    const frame=Math.floor(time*s.fps);
-    if(!drawStrip(s,frame,(it.x+it.w/2-cam)*t,oy+(it.y+it.h)*t,t*1.15,1,Math.sin(time*5)*t*.08)){
+    const s=it.sprite;
+    const frame=s?Math.floor(time*s.fps):0;
+    if(!s||!drawStrip(s,frame,(it.x+it.w/2-cam)*t,oy+(it.y+it.h)*t,t*1.15,1,Math.sin(time*5)*t*.08)){
       box(it,"#f2b01e");
     }
   }
   for(const f of foes){
     if(f.dead)continue;
     const isFly=f.fly!==undefined;
-    const list=isFly?SPRITES.f:SPRITES.e;
-    const s=list[(f.spriteIdx||0)%list.length];
-    const frame=Math.floor(time*s.fps);
+    const s=f.sprite;
+    const frame=s?Math.floor(time*s.fps):0;
     const face=f.vx>=0?-1:1;
-    if(!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,t*(isFly?1.25:1.75),face)){
+    const size=t*(isFly?1.25:1.75);
+    // walkers scale up from their feet, flyers from their middle
+    const lift=isFly&&s?size*(s.scale-1)/2:0;
+    if(!s||!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,size,face,lift)){
       box(f,isFly?"#8a4fc9":"#d2453b");
     }
   }

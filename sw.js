@@ -1,4 +1,4 @@
-importScripts('version.js');
+importScripts('version.js', 'js/sprites.js');
 // GitHub Pages sites share one origin, so only ever touch caches with this prefix.
 const PREFIX = 'adventurer-';
 const CACHE = PREFIX + self.BUILD;
@@ -8,21 +8,13 @@ const CORE = ['./', 'index.html', 'version.js', 'manifest.json',
   'biomes/canyon/biome.js', 'biomes/snow/biome.js',
   'biomes/salt/biome.js', 'biomes/cavern/biome.js',
   'js/levels.js', 'js/render.js', 'js/sprites.js'];
+const M = self.SPRITE_MANIFEST;
 const EXTRA = [
-  'sprites/p/him.png', 'sprites/p/him_armed.png',
-  'sprites/p/her.png', 'sprites/p/her_armed.png',
-  'sprites/p/trogdor.png', 'sprites/p/trogdor_armed.png',
-  'sprites/p/ickis.png', 'sprites/p/ickis_armed.png',
-
-  'sprites/b/reload.png',
-
-  'sprites/e/bones.png', 'sprites/e/jim.png', 'sprites/e/johnwayne.png',
-  'sprites/e/korg.png',
-
-  'sprites/f/drake.png', 'sprites/f/spud.png',
-
+  ...Object.values(M.p).flatMap(c => [c.plain, c.armed]),
+  ...[...M.b, ...M.e, ...M.f].map(s => s.src),
   'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'
 ];
+
 const fresh = url => new Request(url, { cache: 'reload' });
 
 self.addEventListener('install', e => e.waitUntil((async () => {
