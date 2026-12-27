@@ -7,7 +7,7 @@ const CORE = ['./', 'index.html', 'version.js', 'manifest.json',
   'biomes/ruins/biome.js', 'biomes/rooftops/biome.js',
   'biomes/canyon/biome.js', 'biomes/snow/biome.js',
   'biomes/salt/biome.js', 'biomes/cavern/biome.js',
-  'js/levels.js', 'js/render.js', 'js/sprites.js'];
+  'js/endless.js', 'js/levels.js', 'js/render.js', 'js/sprites.js'];
 const M = self.SPRITE_MANIFEST;
 const EXTRA = [
   ...Object.values(M.p).flatMap(c => [c.plain, c.armed]),

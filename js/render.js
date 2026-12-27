@@ -27,8 +27,7 @@ self.createRenderer = function(canvas, ctx) {
   }
 
   function drawWorldTiles(state, biomeAssets, cam, vw, t, oy, e) {
-    const { map, W, solid } = state;
-    const { biome: b, patterns } = biomeAssets;
+    const { map, W, solid, assetsAt } = state;
     const tiles = [];
 
     for (let y = 0; y < 10; y++) {
@@ -36,8 +35,10 @@ self.createRenderer = function(canvas, ctx) {
       for (let x = Math.max(0, Math.floor(cam) - 1); x < cam + vw + 1 && x < W; x++) {
         if (!solid(x, y)) continue;
         const isLedge = r[x] === '=';
+        // infinite mode gives each column its own biome
+        const { biome: b, patterns } = assetsAt ? assetsAt(x) : biomeAssets;
         tiles.push({
-          x, y, w: 1, h: 1, isLedge,
+          x, y, w: 1, h: 1, isLedge, b,
           c: isLedge ? b.ledgeBase : b.groundBase,
           pat: isLedge ? patterns.ledge : patterns.ground
         });
@@ -59,7 +60,7 @@ self.createRenderer = function(canvas, ctx) {
       for (const o of tiles) {
         const x = (o.x - cam) * t, y = oy + o.y * t, w = o.w * t, h = o.h * t;
         if (!solid(o.x, o.y - 1)) {
-          poly(b.capColor, '#ffffff28', [[x, y], [x + e, y - e], [x + w + e, y - e], [x + w, y]]);
+          poly(o.b.capColor, '#ffffff28', [[x, y], [x + e, y - e], [x + w + e, y - e], [x + w, y]]);
         }
         if (!solid(o.x + 1, o.y)) {
           poly(o.c, '#00000066', [[x + w, y], [x + w + e, y - e], [x + w + e, y + h - e], [x + w, y + h]]);
@@ -79,6 +80,7 @@ self.createRenderer = function(canvas, ctx) {
       ctx.fillRect((o.x * t) / scale, (o.y * t) / scale, w / scale, h / scale);
       ctx.restore();
 
+      const b = o.b;
       // Mossy turf lip on exposed top edges
       if (!solid(o.x, o.y - 1)) {
         ctx.fillStyle = b.capColor;

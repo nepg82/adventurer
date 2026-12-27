@@ -27,7 +27,8 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #build{padding:6px 10px;background:#ffffff1c;color:#dce2e8;border:1px solid #ffffff55;border-radius:10px;font:inherit;font-size:12px;cursor:pointer}
 .menu-footer{display:flex;justify-content:center;align-items:center;margin-top:2px}
 .summary-actions{display:flex;justify-content:flex-end;margin-top:4px}
-#summary-menu{padding:6px 12px;border-radius:10px;font-size:13px;cursor:pointer}
+.run-row{display:flex;gap:8px}
+.run-row button{flex:1;padding:11px 14px;border-radius:12px;font-size:16px;cursor:pointer}
 #menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(circle at 50% 25%,#3c4654 0%,#1d2229 72%)}
 #menu.hidden{display:none}
 .menu-card{width:min(420px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:rgba(16, 18, 22, 0.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255, 255, 255, 0.14);border-radius:50px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 18px 40px #0008}
@@ -83,7 +84,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #start-level option{background:#232830;color:#f2f2ee}
 .level-row{display:flex;gap:8px;align-items:stretch}
 .level-row #start-level{flex:1;min-width:0}
-.stepper{display:inline-flex;align-items:center;gap:6px;padding:0 6px;border-radius:12px;background:#ffffff1c;border:2px solid #ffffff66}
+.stepper{display:inline-flex;align-items:center;gap:6px}
 .stepper button{width:34px;height:34px;padding:0;border-radius:9px;font-size:18px;line-height:1;cursor:pointer}
 .stepper button:disabled{opacity:.4;cursor:not-allowed}
 .stepper span{min-width:2.4em;text-align:center;font-variant-numeric:tabular-nums;font-size:14px}
@@ -117,10 +118,14 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
   pointer-events:none;
 }
 #end-run{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);padding:10px 20px;cursor:pointer}
+#endless-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#101216f2;border:1px solid #ffffff40;border-radius:14px;box-shadow:0 10px 28px #000a;white-space:nowrap}
+#endless-toast[hidden]{display:none}
+#endless-toast button{padding:8px 12px;border-radius:10px;cursor:pointer}
+#endless-go{background:#2e9e5b;border-color:#7ce0a3}
 </style>
 </head>
 <body>
-<div id="hud"><span id="info"></span><button id="to-menu">Menu</button><button id="pause" type="button" aria-pressed="false">Pause</button><button id="again">Restart</button></div>
+<div id="hud"><span style="display:flex;align-items:center;gap:8px"><span id="ammo" role="img" style="display:flex"></span><span id="info"></span></span><button id="to-menu">Menu</button><button id="pause" type="button" aria-pressed="false">Pause</button><button id="again">Restart</button></div>
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="game-title">
   <div class="menu-card">
     <div class="hero-banner">
@@ -147,10 +152,11 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
       </div>
     </div>
     <div id="summary" class="summary-box" hidden></div>
-    <button type="button" id="start-run">Start Run</button>
+    <div class="run-row"><button type="button" id="start-run">Start Run</button><button type="button" id="summary-menu" hidden>Main Menu</button></div>
     <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
   </div>
 </div>
+<div id="endless-toast" role="alertdialog" aria-label="Start infinite run?" hidden><span>Run till you drop?</span><button type="button" id="endless-go">Start</button><button type="button" id="endless-no">Cancel</button></div>
 <div id="wrap"><canvas id="c"></canvas><button type="button" id="end-run" hidden>End Run</button></div>
 <div id="pad">
 <div id="dirs"><button class="k" id="left" aria-label="Left">◀</button><button class="k" id="right" aria-label="Right">▶</button></div>
@@ -167,6 +173,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 <script src="js/levels.js"></script>
 <script src="js/render.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/endless.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const assetCache={};
@@ -183,15 +190,16 @@ function poolFor(list,biome){
   const ok=list.filter(s=>!s.biomes.length||s.biomes.includes(biome));
   return ok.length?ok:list; // nothing allowed here: use everything
 }
+function spawn(t,x,y,use){
+  if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:gunTier>0,ground:false};
+  if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,sprite:pick(use.e,x*7+y*13)});totalFoes++}
+  if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,sprite:pick(use.f,x*5+y*11)});totalFoes++}
+  if(t=="B")items.push({x:x+.1,y:y+.2,w:.8,h:.8,active:true,respawn:0,sprite:pick(use.b,x*3+y*7)});
+  if(t=="G")goal={x,y:y-2,w:.8,h:3};
+}
 function reset(){
   foes=[];shots=[];items=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;coyote=buffer=cool=0;state="play";
-  map.forEach((r,y)=>[...r].forEach((t,x)=>{
-    if(t=="P")p={x,y,w:.7,h:.9,vx:0,vy:0,face:1,gun:gunTier>0,ground:false};
-    if(t=="E"){foes.push({x,y:y+.2,w:.8,h:.8,vx:-1.6,vy:0,sprite:pick(pools.e,x*7+y*13)});totalFoes++}
-    if(t=="F"){foes.push({x,y,w:.8,h:.6,vx:-1.2,vy:0,fly:y,home:x,sprite:pick(pools.f,x*5+y*11)});totalFoes++}
-    if(t=="B")items.push({x:x+.1,y:y+.2,w:.8,h:.8,active:true,respawn:0,sprite:pick(pools.b,x*3+y*7)});
-    if(t=="G")goal={x,y:y-2,w:.8,h:3};
-  }));
+  map.forEach((r,y)=>[...r].forEach((t,x)=>spawn(t,x,y,pools)));
 }
 const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 function move(o,dt){
@@ -313,10 +321,64 @@ for(const it of items){
     if(runPos+1<runOrder.length)state="next";
     else state="won";
   }
+  if(endless&&state=="lost")finishEndless();
+}
+// ---- infinite mode ----
+let endless=false,frameBiomes=[];
+const endlessGen=self.createEndless();
+const assetsFor=id=>assetCache[id]||(assetCache[id]=self.createBiomeAssets(g,id));
+const biomeAt=x=>frameBiomes[Math.max(0,Math.min(frameBiomes.length-1,Math.floor(x/20)))];
+function addFrame({rows,biome}){
+  const x0=W,use={};
+  for(const k of ["b","e","f"])use[k]=poolFor(SPRITES[k],biome);
+  rows.forEach((r,y)=>{
+    map[y]+=r;
+    [...r].forEach((t,i)=>spawn(t,x0+i,y,use));
+  });
+  W+=20;
+  frameBiomes.push(biome);
+  // forget what's far behind
+  foes=foes.filter(f=>!f.dead&&f.x>p.x-40);
+  items=items.filter(it=>it.x>p.x-40);
+}
+// keep a few frames built ahead of the player, a few milliseconds at a time
+let farthest=0; // furthest point reached this run
+function extendWorld(){
+  farthest=Math.max(farthest,p.x);
+  if(W-p.x>=60)return;
+  const frame=endlessGen.next(4);
+  if(frame)addFrame(frame);
+}
+function startEndless(){
+  farthest=0;
+  runStartIdx=levelIdx;runTimes=[];gunTier=2;paused=false;inMenu=false;endless=true;
+  keys.left=keys.right=keys.jump=keys.fire=0;
+  $("menu").classList.add("hidden");
+  $("endless-toast").hidden=true;
+  const first=endlessGen.start();
+  for(let y=0;y<10;y++)map[y]=first.rows[y];
+  W=20;frameBiomes=[first.biome];
+  for(const k of ["b","e","f"])pools[k]=poolFor(SPRITES[k],first.biome);
+  goal={x:1e9,y:0,w:0,h:0}; // no flag
+  reset();
+  for(let i=0;i<3;i++)addFrame(endlessGen.next());
+  syncPauseUI();
+}
+function finishEndless(){
+  const frames=Math.floor(farthest/20);
+  let best=0;
+  try{best=+localStorage.getItem("adventurer-best-frames")||0}catch{}
+  const record=frames>best;
+  if(record){
+    best=frames;
+    try{localStorage.setItem("adventurer-best-frames",best)}catch{}
+  }
+  openMenu([{name:"Infinite Run",time,kills,frames,best,record,endless:true}]);
 }
 const cv=$("c"),g=cv.getContext("2d");
 const renderer=self.createRenderer(cv,g);
 function loadLevel(idx){
+  endless=false;
   levelIdx=(idx+self.LEVELS.length)%self.LEVELS.length;
   level=self.LEVELS[levelIdx];
   parts=level.parts;
@@ -378,13 +440,26 @@ function openMenu(summaryRows=null){
         return `<div class="summary-row"><span>${r.name}${r.unfinished?" (unfinished)":""}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span><span class="summary-ko">${ko}</span></span></div>`;
       }).join("")+
       `<div class="summary-row"><strong>Total</strong><span class="summary-badges"><strong>${total.toFixed(2)}s</strong><strong class="summary-ko">${totalKills}/${totalEnemies}</strong></span></div>`+
-      `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
+      "";
     box.hidden=false;
     $("summary-menu").onclick=()=>{runTimes=[];openMenu()};
   }else{
     box.hidden=true;
     box.innerHTML="";
   }
+  if(summaryRows?.[0]?.endless){
+    const r=summaryRows[0];
+    box.innerHTML=
+      `<strong>Infinite Run Over</strong>`+
+      `<div class="summary-row"><span>Time</span><span>${r.time.toFixed(2)}s</span></div>`+
+      `<div class="summary-row"><span>Frames cleared</span><span>${r.frames}</span></div>`+
+      `<div class="summary-row"><span>Best</span><span>${r.best}${r.record?" (new record!)":""}</span></div>`+
+      `<div class="summary-row"><span>Enemies downed</span><span>${r.kills}</span></div>`+
+      `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
+    $("summary-menu").onclick=()=>{runTimes=[];openMenu()};
+  }
+  $("summary-menu").hidden=!summaryRows?.length;
+  $("endless-toast").hidden=true;
   $("menu").classList.remove("hidden");
 }
 function startRun(startIdx){
@@ -402,7 +477,23 @@ function startRun(startIdx){
   loadLevel(runOrder[0]);
   syncPauseUI();
 }
-$("start-run").onclick=()=>startRun(+startSel.value);
+const startBtn=$("start-run");
+let startHoldTimer=null,startLongPressed=false;
+const clearStartHold=()=>clearTimeout(startHoldTimer);
+startBtn.addEventListener("pointerdown",e=>{
+  if(e.button!==0)return;
+  startLongPressed=false;
+  clearStartHold();
+  startHoldTimer=setTimeout(()=>{startLongPressed=true;$("endless-toast").hidden=false},700);
+});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>startBtn.addEventListener(ev,clearStartHold));
+startBtn.onclick=()=>{
+  if(startLongPressed){startLongPressed=false;return}
+  $("endless-toast").hidden=true;
+  startRun(+startSel.value);
+};
+$("endless-go").onclick=e=>{e.target.blur();startEndless()};
+$("endless-no").onclick=()=>{$("endless-toast").hidden=true};
 $("to-menu").onclick=e=>{e.target.blur();openMenu()};
 const TAGLINE_DEFAULT="Full-biome gauntlet";
 const TAGLINE_TROGDOR="Burninating the Countryside!!";
@@ -548,19 +639,56 @@ function togglePause(){
 }
 pauseBtn.onclick=e=>{togglePause();e.target.blur()};
 function endRun(){
+  if(endless)return finishEndless();
   const unfinished={name:level.name,time,kills,totalFoes,badges:[],unfinished:true};
   openMenu([...runTimes,unfinished]);
 }
 $("end-run").onclick=e=>{e.target.blur();endRun()};
+const FADE=8; // tiles over which one background blends into the next
+const fadeCv=document.createElement("canvas"),fadeG=fadeCv.getContext("2d");
+const fadeRenderer=self.createRenderer(fadeCv,fadeG);
+function drawBackground(cw,ch,cam,vw,t,oy,d){
+  const sky=(r,assets)=>r.drawSkyAndParallax(assets.biome,cw,ch,cam,vw,t,oy,deep,time);
+  if(!endless)return sky(renderer,biomeAssets);
+  const seam=Math.round(p.x/20)*20;
+  const from=biomeAt(seam-1),to=biomeAt(seam);
+  const mix=(p.x-seam)/FADE+.5;
+  if(from===to||mix<=0||mix>=1)return sky(renderer,assetsFor(biomeAt(p.x)));
+  sky(renderer,assetsFor(from));
+  // draw the incoming background off screen, then lay it over at partial opacity
+  if(fadeCv.width!=cv.width||fadeCv.height!=cv.height){fadeCv.width=cv.width;fadeCv.height=cv.height}
+  fadeG.setTransform(d,0,0,d,0,0);
+  sky(fadeRenderer,assetsFor(to));
+  g.globalAlpha=mix;
+  g.drawImage(fadeCv,0,0,cw,ch);
+  g.globalAlpha=1;
+}
+const bullet=x=>`<g transform="translate(${x} 1)"><path d="M0 8Q0 2 4 0Q8 2 8 8Z" fill="#d9844a"/><path d="M0 9H8V18H0ZM-.5 18.5H8.5V20H-.5Z" fill="#ffd84a"/></g>`;
+const AMMO=[
+  ["Unarmed",`<g opacity=".4">${bullet(13)}</g><path d="M9 3L25 19M25 3L9 19" stroke="#ff5a4f" stroke-width="3" stroke-linecap="round"/>`],
+  ["Single shot",bullet(13)],
+  ["Triple shot",bullet(2)+bullet(13)+bullet(24)]
+];
+let shownTier=-1;
+function updateAmmo(){
+  if(gunTier===shownTier)return;
+  const el=$("ammo"),[label,art]=AMMO[gunTier];
+  el.innerHTML=`<svg width="34" height="22" viewBox="0 0 34 22">${art}</svg>`;
+  el.setAttribute("aria-label",label);
+  if(gunTier<shownTier)el.animate([{opacity:.1},{opacity:1}],{duration:160,iterations:4}); // flash on a hit
+  shownTier=gunTier;
+}
 function draw(){
   const d=devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
   if(cv.width!=Math.round(cw*d)||cv.height!=Math.round(ch*d)){cv.width=Math.round(cw*d);cv.height=Math.round(ch*d)}
   const t=Math.min(ch/10,cw/11),vw=cw/t,oy=(ch-t*10)/2;
+  if(endless&&!inMenu&&!paused)extendWorld();
   const cam=Math.max(0,Math.min(W-vw,p.x-vw*.4));
 g.setTransform(d,0,0,d,0,0);
   const e=deep?t*.28:0;
-  renderer.drawSkyAndParallax(biomeAssets.biome, cw, ch, cam, vw, t, oy, deep, time);
-  renderer.drawWorldTiles({ map, W, solid }, biomeAssets, cam, vw, t, oy, e);
+  const here=endless?assetsFor(biomeAt(p.x)):biomeAssets; // sky snaps as you cross over
+  drawBackground(cw,ch,cam,vw,t,oy,d);
+  renderer.drawWorldTiles({ map, W, solid, assetsAt: endless&&(x=>assetsFor(biomeAt(x))) }, here, cam, vw, t, oy, e);
   const box=(o,c)=>{
     if(e){
       const x=(o.x-cam)*t,y=oy+o.y*t,w=o.w*t,h=o.h*t;
@@ -673,7 +801,8 @@ for(const it of items){
       g.fillText(label,cw/2,ch/2+48);
     }
   }
-  $("info").textContent=(gunTier>=2?"Armed (3x)":p.gun?"Armed":"Unarmed")+", "+kills+" down";
+  updateAmmo();
+  $("info").textContent=kills+" down";
 }
 for(const id of ["left","right","jump","fire"]){
   const b=$(id);
@@ -702,7 +831,7 @@ addEventListener("keydown",e=>{
 addEventListener("keyup",e=>{const k=kmap[e.code];if(k)press(k,0)});
 addEventListener("blur",()=>{keys.left=keys.right=keys.jump=keys.fire=0});
 addEventListener("contextmenu",e=>e.preventDefault());
-$("again").onclick=e=>{setPaused(false);reset();e.target.blur()};
+$("again").onclick=e=>{setPaused(false);endless?startEndless():reset();e.target.blur()};
 let last=0,acc=0;
 function loop(now){
   acc+=Math.min(.05,(now-last)/1000);last=now;
@@ -725,7 +854,7 @@ $("build").onclick=async()=>{
   if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.unregister()}
   if(self.caches)for(const k of await caches.keys())if(k.startsWith("adventurer-"))await caches.delete(k);
   // also refresh the browser's ordinary HTTP cache
-  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js","js/sprites.js",...ALL_SPRITE_SRCS].map(u=>fetch(u,{cache:"reload"})));
+  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js","js/sprites.js","js/endless.js",...ALL_SPRITE_SRCS].map(u=>fetch(u,{cache:"reload"})));
   location.reload();
 };
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
