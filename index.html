@@ -152,8 +152,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
       </div>
     </div>
     <div id="summary" class="summary-box" hidden></div>
-    <div class="run-row"><button type="button" id="start-run">Start Run</button><button type="button" id="summary-menu" hidden>Main Menu</button></div>
-    <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
+    <div class="run-row"><button type="button" id="start-run">Start Run</button><button type="button" id="summary-menu" hidden>Main Menu</button></div>    <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
   </div>
 </div>
 <div id="endless-toast" role="alertdialog" aria-label="Start infinite run?" hidden><span>Run till you drop?</span><button type="button" id="endless-go">Start</button><button type="button" id="endless-no">Cancel</button></div>
@@ -202,6 +201,7 @@ function reset(){
   map.forEach((r,y)=>[...r].forEach((t,x)=>spawn(t,x,y,pools)));
 }
 const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+const body=o=>({x:o.x,y:o.y-o.h/2,w:o.w,h:o.h}); // combat box, raised to center mass
 function move(o,dt){
   let wall=false;o.ground=false;
   for(const [a,v,s] of [["x","vx","w"],["y","vy","h"]]){
@@ -249,7 +249,7 @@ for(const it of items){
       }
       continue;
     }
-    if(hit(p,it)){
+    if(hit(body(p),body(it))){
       gunTier=Math.min(2,gunTier+1);
       p.gun=true;
       pickedUpGun=true;
@@ -286,10 +286,7 @@ for(const it of items){
     };
     for(const f of foes){
       if(s.life<=0||f.dead)continue;
-      const foeBox=f.fly!==undefined
-        ?{x:f.x,y:f.y-.2,w:f.w,h:f.h+.35}
-        :{x:f.x,y:f.y-.25,w:f.w,h:f.h+.25};
-      if(hit(sweep,foeBox)){f.dead=true;s.life=0;kills++}
+      if(hit(sweep,body(f))){f.dead=true;s.life=0;kills++}
     }
   }
   for(const f of foes){
@@ -302,9 +299,9 @@ for(const it of items){
       if(f.ground&&!solid(ahead,Math.floor(f.y+f.h+.1)))f.vx*=-1;
       const v=f.vx;f.vy+=40*dt;if(move(f,dt))f.vx=-v;
     }
-    const pBox={x:p.x,y:p.y-.15,w:p.w,h:p.h+.15};
-    if(hit(pBox,f)){
-      if(p.vy>0&&p.y+p.h-f.y<.55){f.dead=true;kills++;p.vy=keys.jump?-14:-9}
+    const a=body(p),b=body(f);
+    if(hit(a,b)){
+      if(p.vy>0&&a.y+a.h-b.y<.55){f.dead=true;kills++;p.vy=keys.jump?-14:-9}
       else if(p.gun){gunTier=Math.max(0,gunTier-1);p.gun=gunTier>0;f.dead=true}
       else{gunTier=0;state="lost"}
     }
@@ -455,7 +452,7 @@ function openMenu(summaryRows=null){
       `<div class="summary-row"><span>Frames cleared</span><span>${r.frames}</span></div>`+
       `<div class="summary-row"><span>Best</span><span>${r.best}${r.record?" (new record!)":""}</span></div>`+
       `<div class="summary-row"><span>Enemies downed</span><span>${r.kills}</span></div>`+
-      `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
+      "";
     $("summary-menu").onclick=()=>{runTimes=[];openMenu()};
   }
   $("summary-menu").hidden=!summaryRows?.length;
@@ -596,7 +593,7 @@ function hero(cam,t,oy){
   const sheet=SPRITES.p[character]||SPRITES.p.him;
   const img=p.gun&&ready(sheet.armed)?sheet.armed:sheet.plain;
   if(ready(img)){
-    const size=t*1.5,air=!p.ground;
+    const size=t,air=!p.ground;
     const frames=sheet.frames||9;
     const frame=frames<=4
       ?(air?1:Math.abs(p.vx)>.5?Math.floor(p.x*2.4)%frames:0)
@@ -733,7 +730,7 @@ for(const it of items){
     if(!it.active)continue;
     const s=it.sprite;
     const frame=s?Math.floor(time*s.fps):0;
-    if(!s||!drawStrip(s,frame,(it.x+it.w/2-cam)*t,oy+(it.y+it.h)*t,t*1.15,1,Math.sin(time*5)*t*.08)){
+    if(!s||!drawStrip(s,frame,(it.x+it.w/2-cam)*t,oy+(it.y+it.h)*t,t,1,Math.sin(time*5)*t*.08)){
       box(it,"#f2b01e");
     }
   }
@@ -743,7 +740,7 @@ for(const it of items){
     const s=f.sprite;
     const frame=s?Math.floor(time*s.fps):0;
     const face=f.vx>=0?-1:1;
-    const size=t*(isFly?1.25:1.75);
+    const size=t;
     // walkers scale up from their feet, flyers from their middle
     const lift=isFly&&s?size*(s.scale-1)/2:0;
     if(!s||!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,size,face,lift)){
@@ -773,10 +770,10 @@ for(const it of items){
     for(const f of foes){
       if(f.dead)continue;
       g.strokeStyle=f.fly!==undefined?"#38bdf8":"#22c55e";
-      g.strokeRect((f.x-cam)*t,oy+f.y*t,f.w*t,f.h*t);
+      g.strokeRect((f.x-cam)*t,oy+body(f).y*t,f.w*t,f.h*t);
     }
     g.strokeStyle="#ef4444";
-    g.strokeRect((p.x-cam)*t,oy+p.y*t,p.w*t,p.h*t);
+    g.strokeRect((p.x-cam)*t,oy+body(p).y*t,p.w*t,p.h*t);
     g.restore();
   }
   if(paused&&!inMenu&&state=="play"){
