@@ -116,6 +116,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
   transform:scale(1.08);
   pointer-events:none;
 }
+#end-run{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);padding:10px 20px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -150,7 +151,7 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
     <div class="menu-footer"><button type="button" id="build" title="Force refresh"></button></div>
   </div>
 </div>
-<div id="wrap"><canvas id="c"></canvas></div>
+<div id="wrap"><canvas id="c"></canvas><button type="button" id="end-run" hidden>End Run</button></div>
 <div id="pad">
 <div id="dirs"><button class="k" id="left" aria-label="Left">◀</button><button class="k" id="right" aria-label="Right">▶</button></div>
 <div id="acts"><button class="k" id="fire">Fire</button><button class="k" id="jump">Jump</button></div>
@@ -360,6 +361,10 @@ function openMenu(summaryRows=null){
   syncSessionLenUI();
   syncCharacterUI();
   if(summaryRows&&summaryRows.length){
+    const early=summaryRows.some(r=>r.unfinished);
+    const cleared=summaryRows.filter(r=>!r.unfinished).length;
+    const planned=runOrder.length;
+    const heading=early?`Ended early: ${cleared} of ${planned} level${planned===1?"":"s"} cleared`:"Run Complete";
     const total=summaryRows.reduce((s,r)=>s+r.time,0);
     const totalKills=summaryRows.reduce((s,r)=>s+(r.kills||0),0);
     const totalEnemies=summaryRows.reduce((s,r)=>s+(r.totalFoes||0),0);
@@ -367,10 +372,10 @@ function openMenu(summaryRows=null){
       ?`<span class="badge badge-pacifist">🛡 Pacifist</span>`
       :`<span class="badge badge-sweep">🛡 Clean Sweep</span>`;
     box.innerHTML=
-      `<strong>Run Complete</strong>`+
+      `<strong>${heading}</strong>`+
       summaryRows.map(r=>{
         const ko=`${r.kills??"?"}/${r.totalFoes??"?"}`;
-        return `<div class="summary-row"><span>${r.name}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span><span class="summary-ko">${ko}</span></span></div>`;
+        return `<div class="summary-row"><span>${r.name}${r.unfinished?" (unfinished)":""}</span><span class="summary-badges">${(r.badges||[]).map(badgeHtml).join("")}<span>${r.time.toFixed(2)}s</span><span class="summary-ko">${ko}</span></span></div>`;
       }).join("")+
       `<div class="summary-row"><strong>Total</strong><span class="summary-badges"><strong>${total.toFixed(2)}s</strong><strong class="summary-ko">${totalKills}/${totalEnemies}</strong></span></div>`+
       `<div class="summary-actions"><button type="button" id="summary-menu">Main Menu</button></div>`;
@@ -393,9 +398,9 @@ function startRun(startIdx){
   gunTier=0;
   paused=false;
   inMenu=false;
-  syncPauseUI();
   $("menu").classList.add("hidden");
   loadLevel(runOrder[0]);
+  syncPauseUI();
 }
 $("start-run").onclick=()=>startRun(+startSel.value);
 $("to-menu").onclick=e=>{e.target.blur();openMenu()};
@@ -529,6 +534,7 @@ function syncPauseUI(){
   pauseBtn.textContent=paused?"Resume":"Pause";
   pauseBtn.setAttribute("aria-pressed",String(paused));
   pauseBtn.disabled=inMenu||state!=="play";
+  $("end-run").hidden=!paused||inMenu;
 }
 function setPaused(next){
   if(next&&(inMenu||state!=="play"))return;
@@ -541,6 +547,11 @@ function togglePause(){
   setPaused(!paused);
 }
 pauseBtn.onclick=e=>{togglePause();e.target.blur()};
+function endRun(){
+  const unfinished={name:level.name,time,kills,totalFoes,badges:[],unfinished:true};
+  openMenu([...runTimes,unfinished]);
+}
+$("end-run").onclick=e=>{e.target.blur();endRun()};
 function draw(){
   const d=devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
   if(cv.width!=Math.round(cw*d)||cv.height!=Math.round(ch*d)){cv.width=Math.round(cw*d);cv.height=Math.round(ch*d)}
