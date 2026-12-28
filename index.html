@@ -375,7 +375,7 @@ function finishEndless(){
 const cv=$("c"),g=cv.getContext("2d");
 const renderer=self.createRenderer(cv,g);
 
-const MOBILE_ZOOM = 2;
+const MOBILE_ZOOM = 1.5;
 const zoomMq = matchMedia("(orientation: landscape) and (pointer: coarse)");
 let zoom = zoomMq.matches ? MOBILE_ZOOM : 1;
 
