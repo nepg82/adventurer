@@ -374,14 +374,6 @@ function finishEndless(){
 }
 const cv=$("c"),g=cv.getContext("2d");
 const renderer=self.createRenderer(cv,g);
-
-const MOBILE_ZOOM = 1.5;
-const zoomMq = matchMedia("(orientation: landscape) and (pointer: coarse)");
-let zoom = zoomMq.matches ? MOBILE_ZOOM : 1;
-
-const syncZoom = () => { zoom = zoomMq.matches ? MOBILE_ZOOM : 1; };
-zoomMq.addEventListener("change", syncZoom);
-
 function loadLevel(idx){
   endless=false;
   levelIdx=(idx+self.LEVELS.length)%self.LEVELS.length;
@@ -683,14 +675,28 @@ function updateAmmo(){
   if(gunTier<shownTier)el.animate([{opacity:.1},{opacity:1}],{duration:160,iterations:4}); // flash on a hit
   shownTier=gunTier;
 }
+// ZOOM BY ORIENTATION
+const ZOOM_BY_ORIENTATION = {
+  portrait: 1.5,
+  landscape: 1.0
+};
+const DESKTOP_ZOOM = 1;
+// ZOOM BY ORIENTATION
+
+const portraitMq = matchMedia("(orientation: portrait)");
+const coarseMq = matchMedia("(pointer: coarse)");
+
+function getZoom() {
+  if (!coarseMq.matches) return DESKTOP_ZOOM;
+  return portraitMq.matches ? ZOOM_BY_ORIENTATION.portrait : ZOOM_BY_ORIENTATION.landscape;
+}
 function draw(){
   const d=devicePixelRatio||1,cw=cv.clientWidth,ch=cv.clientHeight;
   if(cv.width!=Math.round(cw*d)||cv.height!=Math.round(ch*d)){cv.width=Math.round(cw*d);cv.height=Math.round(ch*d)}
-// UX SCALE
+  const zoom = getZoom();
   const t = zoom * Math.min(ch / 10, cw / 11);
   const vw = cw / t;
   const oy = zoom > 1 ? ch - t * 10 : (ch - t * 10) / 2;
-//UX SCALE
   if(endless&&!inMenu&&!paused)extendWorld();
   const cam=Math.max(0,Math.min(W-vw,p.x-vw*.4));
 g.setTransform(d,0,0,d,0,0);
