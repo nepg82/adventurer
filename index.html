@@ -677,8 +677,8 @@ function updateAmmo(){
 }
 // ZOOM BY ORIENTATION
 const ZOOM_BY_ORIENTATION = {
-  portrait: 1.5,
-  landscape: 1.0
+  portrait: 0.8,
+  landscape: 1.5
 };
 const DESKTOP_ZOOM = 1;
 // ZOOM BY ORIENTATION
@@ -696,7 +696,16 @@ function draw(){
   const zoom = getZoom();
   const t = zoom * Math.min(ch / 10, cw / 11);
   const vw = cw / t;
-  const oy = zoom > 1 ? ch - t * 10 : (ch - t * 10) / 2;
+  const worldH = t * 10;
+  let oy;
+  if (worldH <= ch) {
+    oy = (ch - worldH) / 2;
+  } else {
+    const vh = ch / t;
+    const focusY = p.y + p.h * 0.5;
+    const camY = Math.max(0, Math.min(10 - vh, focusY - vh * 0.55));
+    oy = -camY * t;
+  }
   if(endless&&!inMenu&&!paused)extendWorld();
   const cam=Math.max(0,Math.min(W-vw,p.x-vw*.4));
 g.setTransform(d,0,0,d,0,0);
