@@ -124,11 +124,13 @@ button{font:inherit;color:inherit;background:#ffffff2b;border:2px solid #ffffff8
 #endless-toast button{padding:8px 12px;border-radius:10px;cursor:pointer}
 #endless-go{background:#2e9e5b;border-color:#7ce0a3}
 canvas.blurred{filter:blur(8px);transform:scale(1.02);transition:filter .18s ease,transform .18s ease}
-#pad-mid{display:contents}
-#pause{grid-column:2;grid-row:2;width:calc(150 * var(--u));font-size:calc(17 * var(--u))}
-#ammo{position:absolute;bottom:100%;left:12px;margin-bottom:4px;justify-content:center;width:calc(162 * var(--u));pointer-events:none;filter:drop-shadow(0 2px 6px #000a)}
+#pad-mid{position:absolute;bottom:100%;left:12px;right:12px;margin-bottom:6px;display:flex;align-items:center;pointer-events:none}
+#ammo{position:static;justify-content:flex-start;width:auto;pointer-events:none;filter:drop-shadow(0 2px 6px #000a)}
+#pause{position:absolute;left:50%;grid-column:auto;grid-row:auto;transform:translateX(-50%);pointer-events:auto;width:auto;min-width:calc(96 * var(--u));height:auto;padding:6px 14px;font-size:calc(17 * var(--u))}
 #ammo svg{width:51px;height:33px}
 @media (min-width:640px){
+    #pad-mid{display:contents}
+    #pause{position:static;grid-column:2;grid-row:2;transform:none;width:calc(150 * var(--u));height:calc(68 * var(--u));padding:0;font-size:calc(17 * var(--u))}
     #ammo{position:static;grid-column:1;grid-row:2;justify-self:stretch;width:auto;margin:0 0 0 calc(162 * var(--u));height:calc(68 * var(--u));align-items:center}
 }
 #pad{row-gap:0}
@@ -197,6 +199,7 @@ canvas.blurred{filter:blur(8px);transform:scale(1.02);transition:filter .18s eas
 <script src="biomes/snow/biome.js"></script>
 <script src="biomes/salt/biome.js"></script>
 <script src="biomes/cavern/biome.js"></script>
+<script src="biomes/proto/biome.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/render.js"></script>
 <script src="js/sprites.js"></script>
@@ -208,7 +211,7 @@ let levelIdx=0,level=self.LEVELS[0],parts=level.parts,biomeAssets,W=20*parts.len
 const map=[];
 const solid=(x,y)=>x<0||x>=W||(y>=0&&y<10&&"#=".includes(map[y][x]));
 const keys={left:0,right:0,jump:0,fire:0};
-let p, foes, shots, items, goal, state, coyote, buffer, cool, kills, pickedUpGun, totalFoes, time, invuln;
+let p, foes, shots, items, goal, state, coyote, buffer, cool, recoil, kills, pickedUpGun, totalFoes, time, invuln;
 let gunTier = 0; // 0 = unarmed, 1 = single shot, 2 = 3-shot spread
 
 let pools={b:[],e:[],f:[]}; // sprites allowed in the current level's biome
@@ -226,7 +229,7 @@ function spawn(t,x,y,use){
 }
 function reset(){
   camY = null;
-  foes=[];shots=[];items=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;invuln=0;coyote=buffer=cool=0;state="play";
+  foes=[];shots=[];items=[];kills=0;pickedUpGun=false;totalFoes=0;time=0;invuln=0;coyote=buffer=cool=recoil=0;state="play";
   map.forEach((r,y)=>[...r].forEach((t,x)=>spawn(t,x,y,pools)));
 }
 const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -288,9 +291,12 @@ for(const it of items){
     }
   }
   cool-=dt;
+  if(recoil>0)recoil=Math.max(0,recoil-dt);
   if(p.gun&&keys.fire&&cool<=0){
     cool=.3;
+    recoil=.09;
     const speed=13;
+    const isTrogdor=character==="trogdor";
     const angles=gunTier>=2?[-0.12,0,0.12]:[0]; // ~±6.9°
     for(const ang of angles){
       shots.push({
@@ -307,7 +313,9 @@ for(const it of items){
   for(const s of shots){
     const prevX=s.x;
     s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
-    if(solid(Math.floor(s.x),Math.floor(s.y)))s.life=0;
+    const checkY=s.flame&&gunTier<2?Math.floor(p.y+p.h*.5):Math.floor(s.y);
+    const ty=Math.min(Math.floor(p.y+p.h-.01),Math.max(Math.floor(p.y),Math.floor(s.y)));
+    if(solid(Math.floor(s.x),ty))s.life=0;
     const sweep={
       x:Math.min(prevX,s.x),
       y:s.y-.25,
@@ -629,7 +637,34 @@ function hero(cam,t,oy){
     const frame=frames<=4
       ?(air?1:Math.abs(p.vx)>.5?Math.floor(p.x*2.4)%frames:0)
       :(air?(p.vy<0?7:8):Math.abs(p.vx)>.5?Math.floor(p.x*1.9)%6:6);
-    drawStrip({img,frames,scale:sheet.scale},frame,(p.x+p.w/2-cam)*t,oy+(p.y+p.h)*t,size,p.face);
+    const px=(p.x+p.w/2-cam)*t, py=oy+(p.y+p.h)*t;
+    const kick=recoil>0?recoil/0.09:0;
+    g.save();
+    g.translate(px-p.face*kick*t*0.12,py);
+    g.rotate(-p.face*kick*0.14);
+    drawStrip({img,frames,scale:sheet.scale},frame,0,0,size,p.face);
+    g.restore();
+    if(kick>0.25){
+      const fx=(p.x+p.w/2+p.face*0.62-cam)*t, fy=oy+(character==="trogdor"?p.y-0.18:p.y+0.15)*t, r=t*(0.22+0.26*kick);
+      g.save();
+      g.translate(fx,fy);
+      g.globalAlpha=Math.min(1,kick*1.4);
+      g.fillStyle="#fff3a1";
+      g.beginPath();
+      g.moveTo(p.face*r*1.3,0);
+      g.lineTo(p.face*r*0.2,-r*0.45);
+      g.lineTo(-p.face*r*0.35,-r*0.18);
+      g.lineTo(0,0);
+      g.lineTo(-p.face*r*0.35,r*0.18);
+      g.lineTo(p.face*r*0.2,r*0.45);
+      g.closePath();
+      g.fill();
+      g.fillStyle="#ffffff";
+      g.beginPath();
+      g.arc(p.face*r*0.18,0,r*0.28,0,Math.PI*2);
+      g.fill();
+      g.restore();
+    }
     return;
   }
   const s=t/16,left=(p.x+p.w/2-cam)*t-8*s,top=oy+(p.y+p.h)*t-24*s;
@@ -803,7 +838,8 @@ for(const it of items){
     const size=t;
     // walkers scale up from their feet, flyers from their middle
     const lift=isFly&&s?size*(s.scale-1)/2:0;
-    if(!s||!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,size,face,lift)){
+    const foeBiome=endless?assetsFor(biomeAt(f.x)).biome:here.biome;
+    if(foeBiome.id==="proto"||!s||!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,size,face,lift)){
       box(f,isFly?"#8a4fc9":"#d2453b");
     }
   }
@@ -811,16 +847,42 @@ for(const it of items){
   const x=(s.x-cam)*t, y=oy+s.y*t, w=s.w*t, h=s.h*t;
   const dir=s.vx>=0?1:-1;
   g.save();
-  g.fillStyle="#ffd84a";
-  g.beginPath();
-  g.roundRect(x, y, w, h, h/2);
-  g.fill();
-  // subtle motion trail behind the slug
-  const grad=g.createLinearGradient(dir>0?x+w:x, 0, dir>0?x-w*1.6:x+w*2.6, 0);
-  grad.addColorStop(0, "#fff3a1aa");
-  grad.addColorStop(1, "#ffd84a00");
-  g.fillStyle=grad;
-  g.fillRect(dir>0?x-w*1.2:x+w*0.2, y, w*1.4, h);
+  if(s.flame){
+    const cx=x+w/2, cy=(y - t * .28)+h/2, flick=0.88+Math.sin(time*48+s.life*20)*0.12;
+    g.translate(cx,cy);
+    g.scale(dir,1);
+    // outer orange-red flame cone
+    const fg=g.createLinearGradient(w*0.55,0,-w*1.05,0);
+    fg.addColorStop(0,"#fff2a6");
+    fg.addColorStop(0.3,"#ff9a1f");
+    fg.addColorStop(0.7,"#ff3b14");
+    fg.addColorStop(1,"#ff3b1400");
+    g.fillStyle=fg;
+    g.beginPath();
+    g.moveTo(w*0.55,0);
+    g.quadraticCurveTo(w*0.18,-h*0.72*flick,-w*0.95,-h*0.2*flick);
+    g.lineTo(-w*0.55,0);
+    g.lineTo(-w*0.95,h*0.2*flick);
+    g.quadraticCurveTo(w*0.18,h*0.72*flick,w*0.55,0);
+    g.closePath();
+    g.fill();
+    // bright inner core
+    g.fillStyle="#fffbe0";
+    g.beginPath();
+    g.ellipse(w*0.15,0,w*0.26,h*0.22*flick,0,0,Math.PI*2);
+    g.fill();
+  }else{
+    g.fillStyle="#ffd84a";
+    g.beginPath();
+    g.roundRect(x, y, w, h, h/2);
+    g.fill();
+    // subtle motion trail behind the slug
+    const grad=g.createLinearGradient(dir>0?x+w:x, 0, dir>0?x-w*1.6:x+w*2.6, 0);
+    grad.addColorStop(0, "#fff3a1aa");
+    grad.addColorStop(1, "#ffd84a00");
+    g.fillStyle=grad;
+    g.fillRect(dir>0?x-w*1.2:x+w*0.2, y, w*1.4, h);
+  }
   g.restore();
 }
   hero(cam,t,oy);

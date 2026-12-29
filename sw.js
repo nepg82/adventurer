@@ -6,7 +6,7 @@ const CORE = ['./', 'index.html', 'version.js', 'manifest.json',
   'js/biome-registry.js',
   'biomes/ruins/biome.js', 'biomes/rooftops/biome.js',
   'biomes/canyon/biome.js', 'biomes/snow/biome.js',
-  'biomes/salt/biome.js', 'biomes/cavern/biome.js',
+  'biomes/salt/biome.js', 'biomes/cavern/biome.js', 'biomes/proto/biome.js',
   'js/endless.js', 'js/levels.js', 'js/render.js', 'js/sprites.js'];
 const M = self.SPRITE_MANIFEST;
 const EXTRA = [

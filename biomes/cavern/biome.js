@@ -4,7 +4,7 @@ self.registerBiome({
   skyTop: '#0d1117',
   skyMid: '#18212c',
   skyBottom: '#26323d',
-  sunColor: '#56d6c428',
+  sunColor: '#00000000',
   farHill: '#141c24',
   midHill: '#10161d',
   pillarColor: '#0b0f14',
