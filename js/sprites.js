@@ -5,10 +5,10 @@
 // e.g. { src: "sprites/e/abe.png", frames: 5, fps: 8, scale: 1.2, biomes: 'snow, ruins' }
 self.SPRITE_MANIFEST = {
   p: {
-    him: { fps: 12.4, plain: "sprites/p/him.png", armed: "sprites/p/him_armed.png", frames: 9, scale: 1.5 },
-    her: { plain: "sprites/p/her.png", armed: "sprites/p/her_armed.png", frames: 9, fps: 8, scale: 1.5 },
-    trogdor: { fps: 15.6, plain: "sprites/p/trogdor.png", armed: "sprites/p/trogdor_armed.png", frames: 4, scale: 1.65 },
-    ickis: { fps: 12.4, plain: "sprites/p/ickis.png", armed: "sprites/p/ickis_armed.png", frames: 9, scale: 1.75 }
+    him: { plain: "sprites/p/him.png", armed: "sprites/p/him_armed.png", frames: 9, fps: 6, scale: 1.5 },
+    her: { plain: "sprites/p/her.png", armed: "sprites/p/her_armed.png", frames: 9, fps: 6, scale: 1.5 },
+    trogdor: { plain: "sprites/p/trogdor.png", armed: "sprites/p/trogdor_armed.png", frames: 4, fps: 6, scale: 1.65 },
+    ickis: { plain: "sprites/p/ickis.png", armed: "sprites/p/ickis_armed.png", frames: 9, fps: 6, scale: 1.75 }
   },
   b: [
     { src: "sprites/b/reload.png", frames: 10, fps: 20, scale: 1.25 }
