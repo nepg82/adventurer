@@ -782,8 +782,8 @@ g.setTransform(d,0,0,d,0,0);
   const here=endless?assetsFor(biomeAt(p.x)):biomeAssets; // sky snaps as you cross over
   drawBackground(cw,ch,cam,vw,t,oy,d);
   renderer.drawWorldTiles({ map, W, solid, assetsAt: endless&&(x=>assetsFor(biomeAt(x))) }, here, cam, vw, t, oy, e);
-  const box=(o,c)=>{
-    if(e){
+  const box=(o,c,flat)=>{
+    if(e&&!flat){
       const x=(o.x-cam)*t,y=oy+o.y*t,w=o.w*t,h=o.h*t;
       const poly=(pts,shade)=>{g.beginPath();pts.forEach(([px,py],i)=>i?g.lineTo(px,py):g.moveTo(px,py));g.closePath();g.fillStyle=c;g.fill();g.fillStyle=shade;g.fill()};
       poly([[x,y],[x+e,y-e],[x+w+e,y-e],[x+w,y]],"#ffffff55");
@@ -792,6 +792,7 @@ g.setTransform(d,0,0,d,0,0);
     g.fillStyle=c;g.fillRect((o.x-cam)*t,oy+o.y*t,o.w*t+.5,o.h*t+.5);
   };
   if(deep)for(const o of [p,...foes.filter(f=>!f.dead)]){
+    if((endless?assetsFor(biomeAt(o.x)).biome:here.biome).flat)continue;
     const x=Math.floor(o.x+o.w/2);let y=Math.max(0,Math.floor(o.y+o.h-.05));
     while(y<10&&!solid(x,y))y++;
     if(y<10){g.fillStyle="#0005";g.beginPath();g.ellipse((o.x+o.w/2-cam)*t+e/2,oy+y*t-e/2,o.w*t*.55,e*.35,0,0,7);g.fill()}
@@ -841,7 +842,7 @@ for(const it of items){
     const lift=isFly&&s?size*(s.scale-1)/2:0;
     const foeBiome=endless?assetsFor(biomeAt(f.x)).biome:here.biome;
     if(foeBiome.id==="proto"||!s||!drawStrip(s,frame,(f.x+f.w/2-cam)*t,oy+(f.y+f.h)*t,size,face,lift)){
-      box(f,isFly?"#8a4fc9":"#d2453b");
+      box(f,isFly?"#8a4fc9":"#d2453b",foeBiome.flat);
     }
   }
   for(const s of shots){

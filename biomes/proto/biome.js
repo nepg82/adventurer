@@ -1,6 +1,7 @@
 self.registerBiome({
   id: 'proto',
   name: 'Prototype Greybox',
+  flat: true,
   skyTop: '#2b3038',
   skyMid: '#343a44',
   skyBottom: '#3e4550',

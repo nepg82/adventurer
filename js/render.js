@@ -58,6 +58,7 @@ self.createRenderer = function(canvas, ctx) {
     // Pass 1: 2.5D depth faces
     if (e) {
       for (const o of tiles) {
+        if (o.b.flat) continue; // this biome draws without depth faces
         const x = (o.x - cam) * t, y = oy + o.y * t, w = o.w * t, h = o.h * t;
         if (!solid(o.x, o.y - 1)) {
           poly(o.b.capColor, '#ffffff28', [[x, y], [x + e, y - e], [x + w + e, y - e], [x + w, y]]);
