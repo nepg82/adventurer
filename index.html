@@ -143,7 +143,9 @@ canvas.blurred{filter:blur(8px);transform:scale(1.02);transition:filter .18s eas
 #resume-run{background:#2e9e5b;border-color:#7ce0a3;color:#fff}
 #pause-restart{background:#ffffff24;border-color:#ffffff70}
 #end-run{background:#6b2323cc;border-color:#ff8a8a99}
-
+#game-over{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#0e1217}
+#game-over[hidden]{display:none}
+#game-over .hero-title{margin:0}
 </style>
 </head>
 <body>
@@ -186,6 +188,7 @@ canvas.blurred{filter:blur(8px);transform:scale(1.02);transition:filter .18s eas
   </div>
 </div>
 <div id="endless-toast" role="alertdialog" aria-label="Start infinite run?" hidden><span>Run till you drop?</span><button type="button" id="endless-go">Start</button><button type="button" id="endless-no">Cancel</button></div>
+<div id="game-over" role="alert" hidden><h1 class="hero-title" aria-label="Game Over"><span aria-hidden="true" style="--s:1.6">G</span><span aria-hidden="true" style="--s:1.4">A</span><span aria-hidden="true" style="--s:1.25">M</span><span aria-hidden="true" style="--s:1.15">E</span> <span aria-hidden="true" style="--s:1.1">O</span><span aria-hidden="true" style="--s:1.02">V</span><span aria-hidden="true" style="--s:.94">E</span><span aria-hidden="true" style="--s:.85">R</span></h1></div>
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="pad">
   <div id="dirs"><button class="k" id="left" aria-label="Left">◀</button><button class="k" id="right" aria-label="Right">▶</button></div>
@@ -444,6 +447,16 @@ function syncSessionLenUI(){
 $("len-dec").onclick=()=>{sessionLen--;syncSessionLenUI()};
 $("len-inc").onclick=()=>{sessionLen++;syncSessionLenUI()};
 syncSessionLenUI();
+let gameOverTimer=null;
+function showGameOver(){
+  const el=$("game-over"),shown=performance.now();
+  const close=()=>{clearTimeout(gameOverTimer);el.hidden=true};
+  clearTimeout(gameOverTimer);
+  el.hidden=false;
+  gameOverTimer=setTimeout(close,2500);
+  // ignore early taps, so mashing jump doesn't skip it
+  el.onclick=()=>{if(performance.now()-shown>600)close()};
+}
 function openMenu(summaryRows=null){
   paused=false;
   syncPauseUI();
@@ -497,6 +510,7 @@ function openMenu(summaryRows=null){
   }
   $("summary-menu").hidden=!summaryRows?.length;
   $("endless-toast").hidden=true;
+  if(summaryRows?.length&&(summaryRows[0].endless||summaryRows.some(r=>r.unfinished)))showGameOver();
   $("menu").classList.remove("hidden");
 }
 function startRun(startIdx){
@@ -916,7 +930,8 @@ for(const it of items){
     }
   }
   updateAmmo();
-  $("info").textContent=kills+" down";
+  // $("info").textContent=kills+" down";
+  $("info").textContent=endless?"Endless Run":level.name;
 }
 for(const id of ["left","right","jump","fire"]){
   const b=$(id);
@@ -945,6 +960,17 @@ addEventListener("keydown",e=>{
 addEventListener("keyup",e=>{const k=kmap[e.code];if(k)press(k,0)});
 addEventListener("blur",()=>{keys.left=keys.right=keys.jump=keys.fire=0});
 addEventListener("contextmenu",e=>e.preventDefault());
+// stop the phone buzzing on long-press
+const noBuzz=el=>el.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+for(const el of [cv,$("left"),$("right"),$("jump"),$("fire")])noBuzz(el);
+
+// blocking touchstart also blocks "click", so these three send their own
+for(const b of [startBtn,himBtn,herBtn]){
+  noBuzz(b);
+  b.addEventListener("pointerup",e=>{
+    if(e.pointerType!=="mouse"&&b.contains(document.elementFromPoint(e.clientX,e.clientY)))b.click();
+  });
+}
 $("resume-run").onclick = e => { setPaused(false); e.target.blur(); };
 $("pause-restart").onclick = e => {
   setPaused(false);
