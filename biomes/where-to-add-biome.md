@@ -7,7 +7,3 @@ Related Biome-ID Touchpoints (No Path String, Still Required)
 - 'biomes/<id>/biome.js': id: '<id>' inside self.registerBiome(...).
 - 'js/levels.js': {biome: '<id>'} on levels/frames that use it.
 - 'js/sprites.js': Add '<id>' to biomes: strings on enemies/flyers if you want them in that biome's pool
-
-drone.pngkite.png
-
-hermit.pngboris.pngblue.png
