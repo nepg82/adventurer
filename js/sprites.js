@@ -11,7 +11,7 @@ self.SPRITE_MANIFEST = {
     ickis: { plain: "sprites/p/ickis.png", armed: "sprites/p/ickis_armed.png", frames: 9, fps: 6, scale: 1.75 }
   },
   b: [
-    { src: "sprites/b/reload.png", frames: 10, fps: 20, scale: 1.25 }
+    { src: "sprites/b/reload.png", frames: 8, fps: 10, scale: 1.0 }
   ],
   e: [
     { src: "sprites/e/abe.png", frames: 5, fps: 7, scale: 1.65, biomes: 'snow' },
@@ -33,7 +33,7 @@ self.SPRITE_MANIFEST = {
 	{ src: "sprites/f/drake.png", frames: 4, fps: 12, scale: 1.3, biomes: 'cavern, ruins' },
 	{ src: "sprites/f/drone.png", frames: 4, fps: 8, scale: 1.6, biomes: 'city, rooftops' },
 	{ src: "sprites/f/mothra.png", frames: 4, fps: 20, scale: 1.5, biomes: 'cavern' },
-	{ src: "sprites/f/kite.png", frames: 6, fps: 6, scale: 1.5, biomes: 'beach' },
+	{ src: "sprites/f/kite.png", frames: 6, fps: 6, scale: 2.0, biomes: 'beach' },
 	{ src: "sprites/f/owl.png", frames: 4, fps: 8, scale: 1.85, biomes: 'snow' },
 	{ src: "sprites/f/poe.png", frames: 4, fps: 8, scale: 1.7, biomes: 'city, rooftops' },
 	{ src: "sprites/f/ray.png", frames: 4, fps: 6, scale: 1.85, biomes: 'salt' },
