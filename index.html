@@ -197,13 +197,15 @@ canvas.blurred{filter:blur(8px);transform:scale(1.02);transition:filter .18s eas
 </div>
 <script src="version.js"></script>
 <script src="js/biome-registry.js"></script>
-<script src="biomes/ruins/biome.js"></script>
-<script src="biomes/rooftops/biome.js"></script>
+<script src="biomes/beach/biome.js"></script>
 <script src="biomes/canyon/biome.js"></script>
-<script src="biomes/snow/biome.js"></script>
-<script src="biomes/salt/biome.js"></script>
 <script src="biomes/cavern/biome.js"></script>
+<script src="biomes/city/biome.js"></script>
 <script src="biomes/proto/biome.js"></script>
+<script src="biomes/rooftops/biome.js"></script>
+<script src="biomes/ruins/biome.js"></script>
+<script src="biomes/salt/biome.js"></script>
+<script src="biomes/snow/biome.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/render.js"></script>
 <script src="js/sprites.js"></script>
@@ -1000,7 +1002,7 @@ $("build").onclick=async()=>{
   if("serviceWorker" in navigator){const r=await navigator.serviceWorker.getRegistration();if(r)await r.unregister()}
   if(self.caches)for(const k of await caches.keys())if(k.startsWith("adventurer-"))await caches.delete(k);
   // also refresh the browser's ordinary HTTP cache
-  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/salt/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js","js/sprites.js","js/endless.js",...ALL_SPRITE_SRCS].map(u=>fetch(u,{cache:"reload"})));
+  await Promise.allSettled(["./","index.html","version.js","manifest.json","js/biome-registry.js","biomes/ruins/biome.js","biomes/rooftops/biome.js","biomes/canyon/biome.js","biomes/beach/biome.js","biomes/salt/biome.js","biomes/city/biome.js","biomes/snow/biome.js","biomes/cavern/biome.js","js/levels.js","js/render.js","js/sprites.js","js/endless.js",...ALL_SPRITE_SRCS].map(u=>fetch(u,{cache:"reload"})));
   location.reload();
 };
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
